@@ -44,15 +44,13 @@ class DocumenterWorkflowTest extends TestCase
         $user = User::where('email', 'maria@example.test')->firstOrFail();
         $response->assertRedirect(route('verification.notice'));
         $user->markEmailAsVerified();
-        $this->assertTrue($user->hasAllRoles(['Donor', 'Patient']));
+        $this->assertTrue($user->hasRole('Donor'));
+        $this->assertFalse($user->hasRole('Patient'));
         $this->assertNotNull($user->donorProfile);
-        $this->assertNotNull($user->patientProfile);
+        $this->assertNull($user->patientProfile);
 
-        $this->actingAs($user)->put(route('account.profile.update'), ['services' => ['patient']])->assertRedirect(route('account.dashboard'));
-        $this->assertFalse($user->fresh()->hasRole('Donor'));
-        $this->assertDatabaseCount('donors', 1);
-        $this->actingAs($user)->put(route('account.profile.update'), ['services' => ['donor', 'patient'], 'blood_type' => 'O+'])->assertRedirect(route('account.dashboard'));
-        $this->assertTrue($user->fresh()->hasAllRoles(['Donor', 'Patient']));
+        $this->actingAs($user)->put(route('account.profile.update'), ['services' => ['patient']])->assertRedirect(route('account.details.edit'));
+        $this->assertTrue($user->fresh()->hasRole('Donor'));
         $this->assertDatabaseCount('donors', 1);
     }
 
@@ -78,21 +76,16 @@ class DocumenterWorkflowTest extends TestCase
             'services' => ['patient'],
             'first_name' => 'Young', 'last_name' => 'Patient', 'birth_date' => $underageBirthDate,
             'sex' => 'male', 'contact_number' => '09170000002',
-            'email' => 'young-patient@example.test', 'address' => 'Barangay I (Pob.), Manapla, Negros Occidental',
+            'email' => 'young-patient@example.test', 'blood_type' => 'O+', 'address' => 'Barangay I (Pob.), Manapla, Negros Occidental',
             'password' => 'StrongPass123!', 'password_confirmation' => 'StrongPass123!',
         ])->assertRedirect(route('verification.notice'));
 
         $patient = User::where('email', 'young-patient@example.test')->firstOrFail();
         $patient->markEmailAsVerified();
-        $this->assertTrue($patient->hasRole('Patient'));
-        $this->assertFalse($patient->hasRole('Donor'));
+        $this->assertTrue($patient->hasRole('Donor'));
+        $this->assertFalse($patient->hasRole('Patient'));
 
-        $this->actingAs($patient)->put(route('account.profile.update'), [
-            'services' => ['patient', 'donor'],
-            'blood_type' => 'O+',
-        ])->assertRedirect(route('account.dashboard'));
-
-        $this->assertTrue($patient->fresh()->hasAllRoles(['Patient', 'Donor']));
+        $this->assertTrue($patient->fresh()->hasRole('Donor'));
         $this->assertFalse($patient->fresh()->donorProfile->is_eligible);
     }
 
@@ -134,7 +127,7 @@ class DocumenterWorkflowTest extends TestCase
             ->withSession(['success' => 'Account registration successful.'])
             ->get(route('account.dashboard'))
             ->assertOk()
-            ->assertSee('Find Events on Map')
+            ->assertSee('Find Donation Event')
             ->assertSee('My Registrations')
             ->assertSee('js-flash-message', false)
             ->assertSee('data-dismiss-after="5000"', false)
@@ -176,13 +169,13 @@ class DocumenterWorkflowTest extends TestCase
         $this->post(route('donor.register.store'), [
             'services' => ['patient'],
             'first_name' => 'Paolo', 'last_name' => 'Patient', 'birth_date' => '1990-05-05',
-            'sex' => 'male', 'contact_number' => '09181234567', 'email' => 'paolo@example.test',
+            'sex' => 'male', 'blood_type' => 'O+', 'contact_number' => '09181234567', 'email' => 'paolo@example.test',
             'address' => 'Barangay I (Pob.), Manapla, Negros Occidental', 'password' => 'StrongPass123!', 'password_confirmation' => 'StrongPass123!',
         ])->assertRedirect(route('verification.notice'));
         $patient = User::where('email', 'paolo@example.test')->firstOrFail();
         $patient->markEmailAsVerified();
-        $this->assertTrue($patient->hasRole('Patient'));
-        $this->assertFalse($patient->hasRole('Donor'));
+        $this->assertTrue($patient->hasRole('Donor'));
+        $this->assertFalse($patient->hasRole('Patient'));
 
         $file = fn (string $name) => UploadedFile::fake()->create($name, 20, 'application/pdf');
         $this->actingAs($patient)->post(route('reservations.store'), [
@@ -222,7 +215,7 @@ class DocumenterWorkflowTest extends TestCase
             'units_available' => 3, 'expiration_date' => now()->addDays(20), 'status' => 'active',
         ]);
         $this->actingAs($bbs)->patch(route('reservations.review', $reservation->fresh()), ['status' => 'approved'])->assertRedirect();
-        $this->assertSame('approved', $reservation->fresh()->status);
+        $this->assertSame('fulfilled', $reservation->fresh()->status);
     }
 
     public function test_patient_can_reuse_saved_identity_document_for_blood_request(): void
@@ -450,7 +443,7 @@ class DocumenterWorkflowTest extends TestCase
         $payload = [
             'donor_id' => $donor->id, 'donation_no' => 'DN-FLOW-1',
             'donated_at' => now()->subHour()->format('Y-m-d H:i:s'), 'blood_type' => 'A+',
-            'volume_ml' => 900, 'expiration_date' => now()->addDays(30)->toDateString(),
+            'volume_ml' => 900, 'expiration_date' => now()->addDays(30)->toDateString(), 'expiration_time' => '17:00',
             'status' => 'pending', 'remarks' => 'Awaiting verification',
         ];
 

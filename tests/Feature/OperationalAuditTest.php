@@ -45,7 +45,12 @@ class OperationalAuditTest extends TestCase
     {
         $donor = Donor::create(['first_name' => 'Online', 'last_name' => 'Audit', 'birth_date' => '2000-01-01', 'sex' => 'male', 'blood_type' => 'A+', 'is_online_registered' => true]);
         $this->actingAs($this->bbs)->get(route('donors.index'))->assertOk()->assertSee('Audit, Online');
-        $this->get(route('donors.edit', $donor))->assertOk();
+        $this->get(route('donors.edit', $donor))->assertForbidden();
+        $this->put(route('donors.update', $donor), [
+            'first_name' => 'Changed', 'last_name' => 'Audit', 'birth_date' => '2000-01-01',
+            'sex' => 'male', 'blood_type' => 'A+',
+        ])->assertForbidden();
+        $this->assertSame('Online', $donor->fresh()->first_name);
     }
 
     public function test_inventory_component_links_filter_the_results(): void
@@ -59,8 +64,10 @@ class OperationalAuditTest extends TestCase
     public function test_manual_stock_rejects_duplicate_and_active_past_expiry(): void
     {
         $stock = $this->stock('whole_blood');
+        $stock->update(['expiration_time' => '17:00']);
         $data = $stock->only(['blood_type', 'component', 'units_available', 'status']);
         $data['expiration_date'] = $stock->expiration_date->toDateString();
+        $data['expiration_time'] = '17:00';
         $this->actingAs($this->bbs)->post(route('blood-inventory.store'), $data)
             ->assertSessionHasErrors('expiration_date');
         $this->assertDatabaseCount('blood_inventory', 1);
@@ -68,15 +75,16 @@ class OperationalAuditTest extends TestCase
         $this->put(route('blood-inventory.update', $stock), $data)->assertSessionHasErrors('expiration_date');
         $this->assertTrue($stock->fresh()->expiration_date->isFuture());
         $data['status'] = 'expired';
+        $this->put(route('blood-inventory.update', $stock), $data)->assertSessionHasErrors('expiration_date');
+        $data['expiration_date'] = today()->addDays(10)->toDateString();
         $this->put(route('blood-inventory.update', $stock), $data)->assertSessionHasNoErrors()->assertRedirect();
-        $this->get(route('blood-inventory.index'))->assertOk()
-            ->assertViewHas('totalAvailableUnits', 0);
+        $this->assertSame('low_stock', $stock->fresh()->status);
     }
 
     public function test_manual_balance_changes_are_visible_as_stock_in_and_out(): void
     {
         $data = ['blood_type' => 'B+', 'component' => 'whole_blood', 'units_available' => 8,
-            'status' => 'active', 'expiration_date' => today()->addDays(10)->toDateString()];
+            'status' => 'active', 'expiration_date' => today()->addDays(10)->toDateString(), 'expiration_time' => '17:00'];
         $this->actingAs($this->bbs)->post(route('blood-inventory.store'), $data)->assertSessionHasNoErrors();
         $stock = BloodInventory::firstOrFail();
         $data['units_available'] = 5;
@@ -183,6 +191,27 @@ class OperationalAuditTest extends TestCase
             ->assertOk()
             ->assertSee('Already Registered')
             ->assertSee('Show registration');
+    }
+
+    public function test_qao_cannot_edit_a_completed_or_past_event(): void
+    {
+        $qao = User::factory()->create(['facility_id' => null, 'is_active' => true]);
+        $qao->assignRole('Quality Assurance Officer');
+        $event = DonationSchedule::create([
+            'facility_id' => $this->main->id, 'title' => 'Finished drive',
+            'event_type' => 'blood_donation', 'event_date' => today()->subDay(),
+            'start_time' => '08:00', 'end_time' => '12:00',
+            'start_at' => today()->subDay()->setTime(8, 0),
+            'end_at' => today()->subDay()->setTime(12, 0),
+            'venue' => 'Audit Hall', 'status' => 'completed',
+        ]);
+
+        $this->actingAs($qao)->get(route('donation-schedules.edit', $event))->assertForbidden();
+        $this->put(route('donation-schedules.update', $event), [])->assertForbidden();
+        $this->get(route('donation-schedules.show', $event))->assertOk()->assertDontSee('Edit event');
+
+        $event->update(['status' => 'planned']);
+        $this->get(route('donation-schedules.edit', $event))->assertForbidden();
     }
 
     public function test_inactive_accounts_cannot_keep_using_an_existing_session(): void
@@ -337,9 +366,10 @@ class OperationalAuditTest extends TestCase
         Livewire::actingAs($this->bbs)->test(CreateDonationRecord::class)
             ->set('selected_event_id', $event->id)->set('donor_id', $donor->id)
             ->set('donated_at', now()->toDateTimeString())->set('volume_ml', 450)
-            ->set('expiration_date', today()->addDays(30)->toDateString())->set('status', 'verified')
+            ->set('expiration_date', today()->addDays(30)->toDateString())->set('expiration_time', '17:00')->set('status', 'verified')
             ->call('save')->assertHasNoErrors()->assertRedirect(route('donation-records.index'));
         $this->assertSame('attended', $registration->fresh()->status);
         $this->assertSame($this->main->id, BloodInventory::firstOrFail()->facility_id);
+        $this->assertStringStartsWith('17:00', BloodInventory::firstOrFail()->expiration_time);
     }
 }

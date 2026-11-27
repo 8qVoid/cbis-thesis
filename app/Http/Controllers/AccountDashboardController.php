@@ -13,17 +13,9 @@ class AccountDashboardController extends Controller
     {
         $user = auth()->user();
         abort_unless($user->hasAnyRole(['Donor', 'Patient']), 403);
-        $availableViews = array_filter([
-            'both' => $user->hasDonorAccess() && $user->hasPatientAccess(),
-            'donor' => $user->hasDonorAccess(),
-            'patient' => $user->hasPatientAccess(),
-        ]);
-        $selectedView = request()->query('view');
-        if (! is_string($selectedView) || ! isset($availableViews[$selectedView])) {
-            $selectedView = array_key_first($availableViews);
-        }
-        $showDonor = $user->hasDonorAccess() && in_array($selectedView, ['donor', 'both'], true);
-        $showPatient = $user->hasPatientAccess() && in_array($selectedView, ['patient', 'both'], true);
+        $availableViews = ['both' => true];
+        $selectedView = 'both';
+        $showDonor = $showPatient = true;
         $donor = $user->donorProfile()->with('facility')->first();
         $donationHistory = $donor ? DonationRecord::with(['bloodlettingRecord', 'facility'])->where('donor_id', $donor->id)->latest('donated_at')->get() : collect();
         $eventRegistrations = $donor ? EventRegistration::with(['event.facility'])->where('donor_id', $donor->id)->latest('registered_at')->limit(10)->get() : collect();

@@ -16,6 +16,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DonationRecordController;
 use App\Http\Controllers\DonationScheduleController;
 use App\Http\Controllers\DonorController;
+use App\Http\Controllers\DonorDonationHistoryController;
 use App\Http\Controllers\DonorEventRegistrationController;
 use App\Http\Controllers\FacilityApplicationController;
 use App\Http\Controllers\FacilityController;
@@ -38,17 +39,16 @@ Route::middleware('guest:web,donor')->group(function () {
         ->middleware('throttle:login')
         ->name('login.store');
 
-    Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])
-        ->name('password.request');
-    Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])
-        ->middleware('throttle:password-email')
-        ->name('password.email');
-    Route::get('/reset-password/{accountType}/{token}', [ForgotPasswordController::class, 'edit'])
-        ->name('password.reset');
-    Route::post('/reset-password', [ForgotPasswordController::class, 'update'])
-        ->middleware('throttle:password-reset')
-        ->name('password.reset.update');
 });
+
+// A reset link must also open when the browser still has an active session.
+Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
+Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])
+    ->middleware('throttle:password-email')->name('password.email');
+Route::get('/reset-password/{accountType}/{token}', [ForgotPasswordController::class, 'edit'])
+    ->name('password.reset');
+Route::post('/reset-password', [ForgotPasswordController::class, 'update'])
+    ->middleware('throttle:password-reset')->name('password.reset.update');
 
 Route::middleware('auth')->group(function () {
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
@@ -58,6 +58,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:verification-email')->name('verification.send');
 
     Route::middleware('public.verified')->group(function () {
+        Route::post('/donors/{donor}/appointment', [\App\Http\Controllers\DonationAppointmentController::class, 'store'])->name('donor-appointments.store');
+        Route::delete('/donation-appointments/{appointment}', [\App\Http\Controllers\DonationAppointmentController::class, 'cancel'])->name('donor-appointments.cancel');
         Route::get('/account', AccountDashboardController::class)->name('account.dashboard');
         Route::middleware('role:Blood Bank Staff')->group(function () {
             Route::get('/staff/profile', [StaffProfileController::class, 'edit'])->name('staff-profile.edit');
@@ -66,8 +68,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/account/profile', [AccountProfileController::class, 'details'])->name('account.details.edit');
         Route::put('/account/profile', [AccountProfileController::class, 'saveDetails'])->name('account.details.update');
         Route::get('/account/profile/identity-document', [AccountProfileController::class, 'identityDocument'])->name('account.identity-document.show');
-        Route::get('/account/services', [AccountProfileController::class, 'edit'])->name('account.profile.edit');
-        Route::put('/account/services', [AccountProfileController::class, 'update'])->name('account.profile.update');
+        Route::get('/account/services', fn () => redirect()->route('account.details.edit'))->name('account.profile.edit');
+        Route::put('/account/services', fn () => redirect()->route('account.details.edit'))->name('account.profile.update');
         Route::get('/reservations', [BloodReservationController::class, 'index'])->name('reservations.index');
         Route::get('/reservations/create', [BloodReservationController::class, 'create'])->name('reservations.create');
         Route::post('/reservations', [BloodReservationController::class, 'store'])->name('reservations.store');
@@ -90,6 +92,7 @@ Route::prefix('donor')->group(function () {
     Route::middleware(['auth', 'public.verified', 'role:Donor'])->group(function () {
         Route::get('/portal/profile', fn () => redirect()->route('account.dashboard'))->name('donor.portal.profile');
         Route::put('/portal/profile', fn () => redirect()->route('account.dashboard'))->name('donor.portal.profile.update');
+        Route::get('/history', DonorDonationHistoryController::class)->name('donor.history');
         Route::get('/events', [DonorEventRegistrationController::class, 'index'])->name('donor.events.index');
         Route::get('/events/{donationSchedule}/join', [DonorEventRegistrationController::class, 'join'])->name('donor.events.join');
         Route::post('/events/{donationSchedule}/register', [DonorEventRegistrationController::class, 'store'])->name('donor.events.register');

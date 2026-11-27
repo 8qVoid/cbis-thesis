@@ -4,9 +4,32 @@
 <div class="cbis-reference cbis-combined">
     <div class="cbis-page-heading">
         <div><h1 class="cbis-page-title">Your dashboard</h1><p class="cbis-page-subtitle">Welcome, {{ $user->first_name ?: str($user->name)->before(' ') }}. Manage your donations and blood requests.</p></div>
-        @include('account.view-switch')
+
     </div>
     @include('account.screening-status')
+    @if($donor)
+    <section class="card card-body mb-3">
+      <h2 class="h5">Your donation appointment</h2>
+      @forelse(\App\Models\DonationAppointment::with('facility')->where('donor_id', $donor->id)->where('status', 'scheduled')->orderBy('scheduled_at')->get() as $appointment)
+        <p><strong>{{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y g:i A') }} PHT</strong><br>{{ $appointment->facility->name }}<br>{{ $appointment->notes }}</p>
+        <small>Staff assigned this schedule. Contact the branch to change it. Screening is required.</small>
+      @empty<p class="mb-0">No appointment scheduled. Contact Blood Bank Staff to arrange your next visit.</p>@endforelse
+    </section>
+    @endif
+    @if($donor)
+    @php($nextDonationDate = \App\Support\DonationInterval::nextDate($donor->id))
+    <section class="card card-body mb-3">
+        <h2 class="h5">Next whole-blood donation</h2>
+        <p class="mb-0">{{ $nextDonationDate ? $nextDonationDate->format('M d, Y').' or later' : 'No previous donation recorded' }}. Staff screening is required at each visit.</p>
+    </section>
+    @endif
+    <section class="card card-body mb-3">
+        <h2 class="h5">Donation updates</h2>
+        @forelse($user->notifications()->where('type', \App\Notifications\DonorUpdate::class)->latest()->limit(5)->get() as $update)
+        <p><strong>{{ $update->data['title'] }}</strong><br>{{ $update->data['message'] }}</p>
+        @empty<p class="mb-0">Donation confirmations and appointment updates will appear here.</p>@endforelse
+    </section>
+    @include('account.donation-preparation')
     <div class="cbis-combined-grid" data-live-region="account-combined-cards">
         <section class="card cbis-combined-card">
             <div class="cbis-reference-request-title"><span class="cbis-reference-icon"><x-ui.icon name="drop" /></span><h2>Donation Services</h2></div>
@@ -27,7 +50,7 @@
             </div>
             <div class="cbis-service-card-actions">
             <a href="{{ route('public.map') }}" class="btn btn-danger cbis-reference-action"><x-ui.icon name="calendar" /> Find Donation Event</a>
-            <a href="{{ route('account.dashboard', ['view' => 'donor']) }}" class="cbis-combined-detail">Open Donor View <span aria-hidden="true">›</span></a>
+            <a href="{{ route('donor.history') }}" class="cbis-combined-detail">View donation history <span aria-hidden="true">›</span></a>
             </div>
         </section>
         <section class="card cbis-combined-card">
@@ -47,10 +70,10 @@
             </div>
             <div class="cbis-service-card-actions">
             <a href="{{ route('reservations.create') }}" class="btn btn-danger cbis-reference-action"><x-ui.icon name="report" /> Request Blood</a>
-            <a href="{{ route('account.dashboard', ['view' => 'patient']) }}" class="cbis-combined-detail">Open Patient View <span aria-hidden="true">›</span></a>
+            <a href="{{ route('reservations.index') }}" class="cbis-combined-detail">View blood request history <span aria-hidden="true">›</span></a>
             </div>
         </section>
     </div>
-    <details class="cbis-page-help mt-3"><summary>About your services</summary><p>Use Donor services to find events and view screening results. Use Patient services to submit and track blood requests. Blood Bank Staff handle screening and request decisions.</p></details>
+    <details class="cbis-page-help mt-3"><summary>About your services</summary><p>Your donor account lets you find donation events, view screening results, and submit blood requests. Blood Bank Staff handle screening and request decisions.</p></details>
 </div>
 @endsection

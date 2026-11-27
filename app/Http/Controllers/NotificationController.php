@@ -125,6 +125,10 @@ class NotificationController extends Controller
             return route('reservations.index');
         }
 
+        if ($notification->type === \App\Notifications\DonorUpdate::class) {
+            return route('account.dashboard');
+        }
+
         if ($notification->type === LowStockAlert::class) {
             return route('blood-inventory.index', [
                 'component' => array_search($data['component'] ?? '', \App\Models\BloodInventory::COMPONENTS, true) ?: null,
@@ -147,7 +151,7 @@ class NotificationController extends Controller
             ])).(! empty($data['event_id']) ? '#event-'.(int) $data['event_id'] : '');
         }
 
-        if ($notification->type === DonorScreeningUpdated::class) {
+        if (in_array($notification->type, [DonorScreeningUpdated::class, \App\Notifications\DonorUpdate::class], true)) {
             return route('account.dashboard', ['view' => 'donor']);
         }
 
@@ -188,6 +192,7 @@ class NotificationController extends Controller
         if ($user->hasDonorAccess()) {
             $types[] = EventPostedNotification::class;
             $types[] = DonorScreeningUpdated::class;
+            $types[] = \App\Notifications\DonorUpdate::class;
         }
 
         return $types;
@@ -221,6 +226,7 @@ class NotificationController extends Controller
             'activity_submitted' => ActivitySubmittedForReview::class,
             'event' => EventPostedNotification::class,
             'screening' => DonorScreeningUpdated::class,
+            'donation_update' => \App\Notifications\DonorUpdate::class,
             default => null,
         };
     }

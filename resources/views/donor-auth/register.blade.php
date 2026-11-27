@@ -10,9 +10,7 @@
 <div class="cbis-registration-shell">
     <div class="cbis-registration-heading">
         <div><span class="cbis-registration-kicker">New account</span><h1>Create your account</h1><p>Enter your details once, then verify your email to activate your account.</p></div>
-        @unless($registrationRecovery)
-            <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-sm">Sign in instead</a>
-        @endunless
+        <div class="d-flex flex-wrap align-items-center gap-2"><span class="text-muted">Already have an account?</span><a href="{{ route('login') }}" class="btn btn-outline-secondary btn-sm">Log in</a></div>
     </div>
 
     @if($registrationRecovery)
@@ -39,17 +37,11 @@
                 <div class="alert alert-info cbis-registration-event"><strong>{{ $selectedEvent->title }}</strong><span>{{ $selectedEvent->event_date?->toDateString() }} · {{ $selectedEvent->facility?->name ?? 'Location pending' }}</span></div>
             @endif
 
-            <section class="cbis-registration-section cbis-registration-section-wide" aria-labelledby="registration-services">
-                <div class="cbis-registration-section-heading"><span>1</span><div><h2 id="registration-services">Choose services</h2><p>Select at least one service. The same account works for both.</p></div></div>
-                <div class="cbis-service-choice-grid">
-                    <label class="cbis-service-choice"><input id="registrationServiceDonor" class="form-check-input js-service @if($registrationServicesError) is-invalid @endif" type="checkbox" name="services[]" value="donor" aria-describedby="servicesError" @if($registrationServicesError) aria-invalid="true" @endif @checked(in_array('donor', $registrationServices, true))><span><strong>Donate blood</strong><small>Register as a donor and join donation events.</small></span></label>
-                    <label class="cbis-service-choice"><input id="registrationServicePatient" class="form-check-input js-service @if($registrationServicesError) is-invalid @endif" type="checkbox" name="services[]" value="patient" aria-describedby="servicesError" @if($registrationServicesError) aria-invalid="true" @endif @checked(in_array('patient', $registrationServices, true))><span><strong>Request blood</strong><small>Submit and track blood requests.</small></span></label>
-                </div>
-                <p id="servicesError" class="text-danger small mt-2 mb-0" role="status" @if(!$registrationServicesError) hidden @endif>{{ $registrationServicesError ?: 'Select at least one service to continue.' }}</p>
-            </section>
-
+            <input id="registrationServiceDonor" class="js-service" type="checkbox" name="services[]" value="donor" checked hidden>
+            <p>Your donor account includes donation history, appointments, and blood requests.</p>
+            <p id="servicesError" hidden></p>
             <section class="cbis-registration-section" aria-labelledby="registration-personal">
-                <div class="cbis-registration-section-heading"><span>2</span><div><h2 id="registration-personal">Personal information</h2><p>Use the same details shown on your official records.</p></div></div>
+                <div class="cbis-registration-section-heading"><span>1</span><div><h2 id="registration-personal">Personal information</h2><p>Use the same details shown on your official records.</p></div></div>
                 <div class="row g-3">
                     <div class="col-md-4"><label class="form-label" for="registrationFirstName">First name <span class="cbis-required-marker" aria-hidden="true">*</span></label><input id="registrationFirstName" name="first_name" value="{{ old('first_name') }}" class="form-control js-person-name @error('first_name') is-invalid @enderror" maxlength="80" pattern="[\p{L}\s.'\-]+" autocomplete="given-name" required @error('first_name') aria-invalid="true" aria-describedby="registrationFirstName-error" @enderror><x-ui.field-error field="first_name" id="registrationFirstName-error" /></div>
                     <div class="col-md-4"><label class="form-label" for="registrationMiddleName">Middle name <span class="cbis-optional-label">Optional</span></label><input id="registrationMiddleName" name="middle_name" value="{{ old('middle_name') }}" class="form-control js-person-name @error('middle_name') is-invalid @enderror" maxlength="80" pattern="[\p{L}\s.'\-]+" autocomplete="additional-name" @error('middle_name') aria-invalid="true" aria-describedby="registrationMiddleName-error" @enderror><x-ui.field-error field="middle_name" id="registrationMiddleName-error" /></div>
@@ -61,7 +53,7 @@
             </section>
 
             <section class="cbis-registration-section" aria-labelledby="registration-contact">
-                <div class="cbis-registration-section-heading"><span>3</span><div><h2 id="registration-contact">Contact and address</h2><p>Used for verification and service updates.</p></div></div>
+                <div class="cbis-registration-section-heading"><span>2</span><div><h2 id="registration-contact">Contact and address</h2><p>Used for verification and service updates.</p></div></div>
                 <div class="row g-3">
                     <div class="col-md-6"><label class="form-label" for="registrationEmail">Email address <span class="cbis-required-marker" aria-hidden="true">*</span></label><input id="registrationEmail" type="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" autocomplete="email" required aria-describedby="registrationEmailHelp @error('email') registrationEmail-error @enderror" @error('email') aria-invalid="true" @enderror><x-ui.field-error field="email" id="registrationEmail-error" /><small id="registrationEmailHelp" class="text-muted">We will send your activation link here.</small></div>
                     <div class="col-md-6"><label class="form-label" for="registrationMobile">Mobile number <span class="cbis-required-marker" aria-hidden="true">*</span></label><input id="registrationMobile" name="contact_number" class="form-control js-mobile-local @error('contact_number') is-invalid @enderror" value="{{ \App\Support\PhilippinePhone::mobileLocal(old('contact_number')) }}" autocomplete="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="09\d{9}" title="Enter exactly 11 digits starting with 09" placeholder="09171234567" required aria-describedby="registrationMobileHelp @error('contact_number') registrationMobile-error @enderror" @error('contact_number') aria-invalid="true" @enderror><x-ui.field-error field="contact_number" id="registrationMobile-error" /><small id="registrationMobileHelp" class="text-muted">11 digits starting with 09.</small></div>
@@ -70,7 +62,7 @@
             </section>
 
             <section class="cbis-registration-section cbis-registration-section-wide" aria-labelledby="registration-security">
-                <div class="cbis-registration-section-heading"><span>4</span><div><h2 id="registration-security">Account security</h2><p>Use 10+ characters with uppercase, lowercase, a number, and a symbol.</p></div></div>
+                <div class="cbis-registration-section-heading"><span>3</span><div><h2 id="registration-security">Account security</h2><p>Use 10+ characters with uppercase, lowercase, a number, and a symbol.</p></div></div>
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label" for="registrationPassword">Password <span class="cbis-required-marker" aria-hidden="true">*</span></label>

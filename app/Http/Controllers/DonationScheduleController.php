@@ -125,6 +125,7 @@ class DonationScheduleController extends Controller
     public function edit(DonationSchedule $donationSchedule): View
     {
         $this->authorizeRecord($donationSchedule);
+        abort_unless($donationSchedule->isEditable(), 403, 'This event has ended and cannot be edited.');
         $facilities = auth()->user()->isCentralAdmin()
             ? Facility::query()->orderBy('name')->get()
             : Facility::query()->whereKey(auth()->user()->facility_id)->get();
@@ -135,6 +136,7 @@ class DonationScheduleController extends Controller
     public function update(UpdateDonationScheduleRequest $request, DonationSchedule $donationSchedule): RedirectResponse
     {
         $this->authorizeRecord($donationSchedule);
+        abort_unless($donationSchedule->isEditable(), 403, 'This event has ended and cannot be edited.');
 
         $data = $request->validated();
         if (! auth()->user()->isCentralAdmin()) {
@@ -157,7 +159,12 @@ class DonationScheduleController extends Controller
             $data['photo_path'] = $request->file('photo')->store('event-photos', 'public');
         }
 
-        $donationSchedule->update($data);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($donationSchedule, $data) {
+            $record = DonationSchedule::whereKey($donationSchedule->id)->lockForUpdate()->firstOrFail();
+            abort_unless($record->isEditable(), 403, 'This event has ended and cannot be edited.');
+            $record->update($data);
+        });
+        $donationSchedule->refresh();
         $this->logAudit('donation_schedule.updated', $donationSchedule, $data, $request);
 
         if (auth()->user()->isEventFacilitator()) {
@@ -190,6 +197,7 @@ class DonationScheduleController extends Controller
 
     public function destroy(DonationSchedule $donationSchedule): RedirectResponse
     {
+        abort_unless($donationSchedule->isEditable() && ! $donationSchedule->eventRegistrations()->exists(), 403, "Events that have ended or have registrations must be retained.");
         $this->authorizeRecord($donationSchedule);
         $donationSchedule->delete();
         $this->logAudit('donation_schedule.deleted', $donationSchedule);
@@ -200,6 +208,7 @@ class DonationScheduleController extends Controller
     public function review(Request $request, DonationSchedule $donationSchedule): RedirectResponse
     {
         abort_unless(auth()->user()->can('review activities'), 403);
+        abort_unless($donationSchedule->isEditable(), 403, 'Ended events cannot be reviewed.');
         $data = $request->validate(['approval_status' => ['required', 'in:approved,rejected'], 'review_notes' => ['nullable', 'string', 'max:1000']]);
         $updated = DonationSchedule::whereKey($donationSchedule->getKey())->where('approval_status', 'pending')->update([
             ...$data, 'is_public' => $data['approval_status'] === 'approved',
@@ -208,7 +217,6 @@ class DonationScheduleController extends Controller
         if (! $updated) {
             return back()->withErrors(['approval_status' => 'This activity has already been reviewed.']);
         }
-
         User::role('Event Facilitator')
             ->where('is_active', true)
             ->where('facility_id', $donationSchedule->facility_id)

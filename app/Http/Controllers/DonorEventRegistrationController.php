@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DonationSchedule;
 use App\Models\EventRegistration;
 use App\Support\DonationAgePolicy;
+use App\Support\DonationInterval;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -31,6 +32,10 @@ class DonorEventRegistrationController extends Controller
             return redirect()->route('public.map')->withErrors(['event' => DonationAgePolicy::message()]);
         }
 
+        if ($donor && ($next = DonationInterval::nextDate($donor->id)) && $donationSchedule->event_date->toDateString() < $next->toDateString()) {
+            return redirect()->route('public.map')->withErrors(['event' => 'Your next whole-blood donation is on or after '.$next->format('M d, Y').'. Choose a later event.']);
+        }
+
         if ($this->hasActiveRegistration($donationSchedule)) {
             return redirect()
                 ->route('donor.events.index')
@@ -47,6 +52,10 @@ class DonorEventRegistrationController extends Controller
         $donor = auth()->user()?->donorProfile;
         if ($donor && ! DonationAgePolicy::isOldEnough($donor->birth_date)) {
             return redirect()->route('public.map')->withErrors(['event' => DonationAgePolicy::message()]);
+        }
+
+        if ($donor && ($next = DonationInterval::nextDate($donor->id)) && $donationSchedule->event_date->toDateString() < $next->toDateString()) {
+            return redirect()->route('public.map')->withErrors(['event' => 'Your next whole-blood donation is on or after '.$next->format('M d, Y').'. Choose a later event.']);
         }
 
         $created = $this->registerForEvent($donationSchedule);

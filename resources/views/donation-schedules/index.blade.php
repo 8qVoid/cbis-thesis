@@ -2,7 +2,9 @@
 @section('content')
 @php
     $currentUser = auth('web')->user();
-    $canManageSchedules = ($currentUser?->can('manage schedules') ?? false);
+    $canManageSchedules = $currentUser?->isQao() || $currentUser?->isEventFacilitator();
+    $canReviewActivities = $currentUser?->isQao();
+    $canViewSchedules = $currentUser?->isCentralAdmin() || $canManageSchedules;
 @endphp
 <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
     <div>
@@ -61,7 +63,13 @@
         <div class="card-body cbis-event-overview">
             <div>
                 <div class="small text-muted mb-2">{{ $schedule->event_type_label }}</div>
-                <h2 class="h5 cbis-event-name"><a href="{{ route('donation-schedules.show', $schedule) }}">{{ $schedule->title }}</a></h2>
+                <h2 class="h5 cbis-event-name">
+                    @if($canViewSchedules)
+                        <a href="{{ route('donation-schedules.show', $schedule) }}">{{ $schedule->title }}</a>
+                    @else
+                        {{ $schedule->title }}
+                    @endif
+                </h2>
                 <p class="mb-1 fw-semibold">{{ $schedule->venue ?: 'Venue to be announced' }}</p>
                 <p class="small text-muted mb-0">{{ $schedule->facility?->name ?? 'No facility assigned' }}</p>
             </div>
@@ -84,17 +92,47 @@
             </div>
         </div>
         <div class="card-footer bg-white cbis-event-footer">
-            <a href="{{ route('donation-schedules.show', $schedule) }}" class="btn btn-sm btn-outline-secondary">View event</a>
-            @php($canReview = $schedule->approval_status === 'pending' && $currentUser?->can('review activities'))
-            @if($canManageSchedules || $canReview)
+            @if($canViewSchedules)
+                <a href="{{ route('donation-schedules.show', $schedule) }}" class="btn btn-sm btn-outline-secondary">View event</a>
+            @endif
+            @if($canManageSchedules && $schedule->isEditable())
+                <a href="{{ route('donation-schedules.edit', $schedule) }}" class="btn btn-sm btn-outline-primary">Edit event</a>
+            @endif
+            @if($canManageSchedules || $canReviewActivities)
             <details class="cbis-event-actions">
                 <summary aria-label="More actions for {{ $schedule->title }}">More actions</summary>
                 <div class="cbis-event-action-buttons">
-                        @if($canReview)
-                            @include('donation-schedules.review-actions')
+                        @if($canReviewActivities && $schedule->approval_status === 'pending' && $schedule->isEditable())
+                            <form
+                                method="POST"
+                                action="{{ route('donation-schedules.review',$schedule) }}"
+                                class="d-inline js-confirm-action"
+                                data-confirm-title="Approve event?"
+                                data-confirm-message="This will approve {{ $schedule->title }} and make it available for public listing when it has a valid map location."
+                                data-confirm-button="Approve Event"
+                                data-confirm-variant="success"
+                            >
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="approval_status" value="approved">
+                                <button class="btn btn-sm btn-outline-success">Approve</button>
+                            </form>
+                            <form
+                                method="POST"
+                                action="{{ route('donation-schedules.review',$schedule) }}"
+                                class="d-inline js-confirm-action"
+                                data-confirm-title="Reject event?"
+                                data-confirm-message="This will reject {{ $schedule->title }} and keep it hidden from the public portal until changes are made."
+                                data-confirm-button="Reject Event"
+                                data-confirm-variant="danger"
+                            >
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="approval_status" value="rejected">
+                                <button class="btn btn-sm btn-outline-danger">Reject</button>
+                            </form>
                         @endif
                         @if($canManageSchedules)
-                            <a href="{{ route('donation-schedules.edit', $schedule) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                             @if(in_array($schedule->status, ['planned', 'ongoing'], true))
                                 <form
                                     method="POST"
@@ -110,7 +148,8 @@
                                     <button class="btn btn-sm btn-outline-success">End Event</button>
                                 </form>
                             @endif
-                            <form
+                            @if($schedule->isEditable() && ! $schedule->eventRegistrations()->exists())
+<form
                                 method="POST"
                                 action="{{ route('donation-schedules.destroy', $schedule) }}"
                                 class="d-inline js-confirm-action"
@@ -123,6 +162,7 @@
                                 @method('DELETE')
                                 <button class="btn btn-sm btn-outline-danger">Delete</button>
                             </form>
+@endif
                         @endif
 
                 </div>

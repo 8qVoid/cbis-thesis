@@ -1,0 +1,36 @@
+<?php
+namespace App\Support;
+
+use App\Models\DonationRecord;
+use App\Models\Donor;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
+
+class DonationInterval
+{
+    public static function nextDate(int $donorId): ?Carbon
+    {
+        $last = DonationRecord::withTrashed()->where('donor_id', $donorId)->max('donated_at');
+        return $last ? Carbon::parse($last, 'UTC')->timezone('Asia/Manila')->startOfDay()->addMonthsNoOverflow(3) : null;
+    }
+
+    public static function validate(int $donorId, string $date, ?int $ignoreId = null): void
+    {
+        // Called inside the write transaction; serializes simultaneous collection records.
+        Donor::whereKey($donorId)->lockForUpdate()->firstOrFail();
+        $candidate = Carbon::parse($date, config('app.timezone'))->timezone('Asia/Manila')->startOfDay();
+        if ($candidate->gt(now('Asia/Manila')->startOfDay())) {
+            throw ValidationException::withMessages(['donated_at' => 'Record an actual donation date, not a future appointment.']);
+        }
+        $records = DonationRecord::withTrashed()->where('donor_id', $donorId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->get(['donated_at']);
+        foreach ($records as $record) {
+            $existing = $record->donated_at->copy()->timezone('Asia/Manila')->startOfDay();
+            $earlier = $candidate->lt($existing) ? $candidate : $existing;
+            $later = $candidate->lt($existing) ? $existing : $candidate;
+            if ($later->lt($earlier->copy()->addMonthsNoOverflow(3))) {
+                throw ValidationException::withMessages(['donated_at' => 'Allow at least three months between whole-blood donations. Check the donor history before recording collection.']);
+            }
+        }
+    }
+}

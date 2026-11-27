@@ -23,7 +23,7 @@ class RegistrationValidationTest extends TestCase
     }
 
     #[DataProvider('unselectedServices')]
-    public function test_registration_requires_at_least_one_service(bool $omitServices): void
+    public function test_registration_always_requires_blood_type_even_without_service_checkboxes(bool $omitServices): void
     {
         $payload = $this->registration(['services' => []]);
         if ($omitServices) {
@@ -31,7 +31,7 @@ class RegistrationValidationTest extends TestCase
         }
 
         $this->postJson(route('donor.register.store'), $payload)
-            ->assertUnprocessable()->assertJsonValidationErrors('services');
+            ->assertUnprocessable()->assertJsonValidationErrors('blood_type');
 
         $this->assertNoRegistration();
     }
@@ -112,37 +112,34 @@ class RegistrationValidationTest extends TestCase
         ];
     }
 
-    public function test_patient_can_register_without_blood_type_middle_name_or_valid_id(): void
+    public function test_donor_can_register_without_middle_name_or_valid_id(): void
     {
-        $this->post(route('donor.register.store'), $this->registration())
+        $this->post(route('donor.register.store'), $this->registration(['blood_type' => 'O+']))
             ->assertSessionHasNoErrors()->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'registration.validation@example.test')->sole();
-        $this->assertSame(['Patient'], $user->getRoleNames()->all());
+        $this->assertSame(['Donor'], $user->getRoleNames()->all());
         $this->assertFalse($user->hasVerifiedEmail());
         $this->assertNull($user->middle_name);
-        $this->assertDatabaseHas('patient_profiles', ['user_id' => $user->id]);
-        $this->assertDatabaseCount('donors', 0);
+        $this->assertDatabaseHas('donors', ['user_id' => $user->id]);
+        $this->assertDatabaseCount('patient_profiles', 0);
         Notification::assertSentTo($user, VerifyEmail::class);
     }
 
-    public function test_failed_submission_preserves_no_services_selected_and_limits_birth_date(): void
+    public function test_failed_submission_keeps_donor_service_and_limits_birth_date(): void
     {
         $payload = $this->registration();
         unset($payload['services']);
 
         $this->from(route('donor.register'))->post(route('donor.register.store'), $payload)
-            ->assertRedirect(route('donor.register'))->assertSessionHasErrors('services');
+            ->assertRedirect(route('donor.register'))->assertSessionHasErrors('blood_type');
 
         $response = $this->get(route('donor.register'))->assertOk()
             ->assertSee('id="registrationForm"', false)
             ->assertSee('id="servicesError"', false);
         $html = $response->getContent();
 
-        foreach (['registrationServiceDonor', 'registrationServicePatient'] as $id) {
-            $input = $this->inputWithId($html, $id);
-            $this->assertDoesNotMatchRegularExpression('/\schecked(?:\s|=|>)/', $input);
-        }
+        $this->assertMatchesRegularExpression('/\schecked(?:\s|=|>)/', $this->inputWithId($html, 'registrationServiceDonor'));
         $this->assertStringContainsString('max="'.today()->subDay()->toDateString().'"', $this->inputWithId($html, 'birthDate'));
         $this->assertNoRegistration();
     }

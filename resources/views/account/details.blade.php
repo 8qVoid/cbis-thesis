@@ -86,9 +86,8 @@
                     <h2 class="cbis-form-section-title">Services</h2>
                     <div class="d-flex flex-wrap gap-2 mb-3">
                         @if($user->hasDonorAccess())<span class="badge text-bg-light border">Donor</span>@endif
-                        @if($user->hasPatientAccess())<span class="badge text-bg-light border">Patient</span>@endif
                     </div>
-                    <a class="btn btn-sm btn-outline-secondary" href="{{ route('account.profile.edit') }}">Manage Services</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ route('account.profile.edit') }}">Edit profile</a>
                 </section>
                 @if($user->donorProfile)
                     <section class="cbis-profile-summary-section">

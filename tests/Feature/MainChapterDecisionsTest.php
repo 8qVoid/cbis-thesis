@@ -50,12 +50,20 @@ class MainChapterDecisionsTest extends TestCase
         $this->assertSame('approved', $event->approval_status);
         $this->assertSame($this->qao->id, $event->reviewed_by);
         $this->assertTrue($event->is_public);
+        $this->get(route('donation-schedules.index'))
+            ->assertDontSee(route('donation-schedules.review', $event), false);
+        $this->patch(route('donation-schedules.review', $event), ['approval_status' => 'approved'])
+            ->assertSessionHasErrors('approval_status');
+        $this->assertSame('approved', $event->fresh()->approval_status);
         Notification::assertSentTo($onlineDonor, EventPostedNotification::class);
         $this->get(route('public.map'))->assertSee('QAO Public Drive');
         $facilitator = User::factory()->create(['facility_id' => $this->branch->id]);
         $facilitator->assignRole('Event Facilitator');
         $this->actingAs($facilitator)->post(route('donation-schedules.store'), [...$payload, 'title' => 'Pending Branch Drive'])->assertRedirect();
         $pending = DonationSchedule::where('title', 'Pending Branch Drive')->firstOrFail();
+        $this->get(route('donation-schedules.edit', $pending))->assertOk()->assertSee('Update event');
+        $this->get(route('donation-schedules.index'))->assertOk()->assertSee('Edit event');
+        $this->get(route('donation-schedules.show', $pending))->assertOk()->assertSee('Edit event');
         $this->assertFalse($pending->is_public);
         $this->get(route('public.map'))->assertDontSee('Pending Branch Drive');
         $this->actingAs($this->qao)->patch(route('donation-schedules.review', $pending), ['approval_status' => 'approved'])->assertRedirect();

@@ -46,7 +46,7 @@ class DemoDataScenario
 
             return [
                 'Showcase accounts' => count($accounts),
-                'Donor profiles' => Donor::query()->whereHas('user', fn ($query) => $query->where('email', 'like', '%.@example.test'))->count(),
+                'Donor profiles' => Donor::query()->whereHas('user', fn ($query) => $query->where('is_showcase', true))->count(),
                 'Activities' => DonationSchedule::query()->where('title', 'like', '[DEMO]%')->count(),
                 'Event registrations' => EventRegistration::query()->whereHas('event', fn ($query) => $query->where('title', 'like', '[DEMO]%'))->count(),
                 'Donation records' => DonationRecord::query()->where('donation_no', 'like', 'DON-2026-%')->count(),
@@ -79,23 +79,41 @@ class DemoDataScenario
 
         $accounts = [];
         foreach ($people as $person) {
-            $email = $person['key'].'@example.test';
-            $user = User::withTrashed()->firstOrNew(['email' => $email]);
+            $email = Str::slug(implode(' ', [$person['first'], $person['middle'], $person['last']])).'@gmail.com';
+            $user = User::withTrashed()->where('email', $email)->first()
+                ?? User::withTrashed()->where('email', 'cbis.notifications.ph+'.$person['key'].'@gmail.com')->first()
+                ?? new User;
             $attributes = [
+                'email' => $email,
                 'name' => implode(' ', [$person['first'], $person['middle'], $person['last']]),
                 'first_name' => $person['first'], 'middle_name' => $person['middle'], 'last_name' => $person['last'],
                 'birth_date' => $person['birth'], 'sex' => $person['sex'], 'phone' => $person['phone'],
                 'address' => $person['address'],
-                'is_active' => true, 'email_verified_at' => now(),
+                'is_active' => true, 'is_showcase' => true, 'email_verified_at' => now(),
             ];
             if (! $user->exists) {
+                // Angela is the public donor/patient testing account. Keep the
+                // credential out of source; only its bcrypt hash is stored here.
                 $attributes['password'] = Hash::make(Str::random(64));
                 $user->forceFill($attributes)->save();
-                $user->syncRoles($person['roles']);
+                if ($person['key'] === 'angela-dela-cruz') {
+                    // Preserve the existing local showcase credential without passing
+                    // a precomputed hash through Laravel's hashed model cast.
+                    DB::table('users')->where('id', $user->id)->update([
+                        'password' => '$2y$12$VP4/1//OaTALw8pp2MaXB.g9l/dP7ozyP4KXp58tWved10qdD0y6u',
+                    ]);
+                    $user->refresh();
+                }
+                $user->syncRoles(['Donor']);
+            } elseif ($user->email !== $email || ! $user->is_showcase) {
+                $user->forceFill(['email' => $email, 'is_showcase' => true])->save();
             }
 
             $donor = Donor::withTrashed()->where('user_id', $user->id)->first();
-            if (! $user->trashed() && $user->hasRole('Donor') && ! $donor) {
+            if (! $user->trashed() && (! $user->hasRole('Donor') || $user->hasRole('Patient'))) {
+                $user->syncRoles(['Donor']);
+            }
+            if (! $user->trashed() && ! $donor) {
                 $donor = Donor::create([
                     'user_id' => $user->id,
                     'facility_id' => null, 'first_name' => $person['first'], 'middle_name' => $person['middle'],
@@ -104,7 +122,7 @@ class DemoDataScenario
                     'address' => $person['address'], 'is_eligible' => false, 'is_online_registered' => true,
                 ]);
             }
-            if (! $user->trashed() && $user->hasRole('Patient')) {
+            if (! $user->trashed() && in_array('Patient', $person['roles'], true)) {
                 PatientProfile::firstOrCreate(['user_id' => $user->id]);
             }
             $accounts[$person['key']] = ['user' => $user, 'donor' => $donor];
@@ -121,7 +139,8 @@ class DemoDataScenario
             'bacolod-plaza' => ['Bacolod Public Plaza Blood Drive', $today->copy()->addDays(5), 'Bacolod Public Plaza, Bacolod City', 10.6712, 122.9448, 'planned'],
             'victorias-plaza' => ['Victorias City Public Plaza Blood Drive', $today->copy()->addDays(12), 'Victorias City Public Plaza, Victorias City', 10.9010, 123.0775, 'planned'],
             'manapla-plaza' => ['Manapla Public Plaza Blood Drive', $today->copy()->addDays(19), 'Manapla Public Plaza, Manapla', 10.9490, 123.1230, 'planned'],
-            'sagay-plaza' => ['Sagay City Public Plaza Blood Drive', $today->copy()->addDays(26), 'Sagay City Public Plaza, Sagay City', 10.9447, 123.4240, 'planned'],
+            'silay-plaza' => ['Silay City Public Plaza Blood Drive', $today->copy()->addDays(26), 'Silay City Public Plaza, Silay City, Negros Occidental', 10.7989092, 122.9754639, 'planned'],
+            'cadiz-plaza' => ['Cadiz City Public Plaza Blood Drive', $today->copy()->addDays(33), 'Cadiz City Public Plaza / City Park, Mabini-Abelarde Street, Cadiz City, Negros Occidental', 10.9553489, 123.3105469, 'planned'],
         ];
 
         $events = [];
@@ -132,6 +151,7 @@ class DemoDataScenario
                 'event_date' => $date, 'start_time' => '08:00', 'end_time' => '16:00',
                 'start_at' => $date->copy()->setTime(8, 0), 'end_at' => $date->copy()->setTime(16, 0),
                 'venue' => $venue, 'latitude' => $latitude, 'longitude' => $longitude,
+                'photo_path' => 'event-photos/community-blood-drive.jpg',
                 'description' => 'Demonstration activity using a real Negros Occidental venue. This is fictional test data and not a public event announcement.',
                 'contact_person' => 'PRC Negros Occidental Demo Desk', 'contact_number' => '09170000999',
                 'is_public' => ! $pending, 'approval_status' => $pending ? 'pending' : 'approved',
@@ -310,7 +330,7 @@ class DemoDataScenario
         $inventory = BloodInventory::query()
             ->where('facility_id', $facility->id)->where('blood_type', $fulfilled->blood_type)
             ->where('component', $fulfilled->component)->where('units_available', '>', 0)
-            ->whereDate('expiration_date', '>=', today())->orderBy('expiration_date')->firstOrFail();
+            ->notExpired()->orderBy('expiration_date')->orderBy('expiration_time')->firstOrFail();
         $release = BloodRelease::withTrashed()->firstOrCreate([
             'blood_reservation_id' => $fulfilled->id,
         ], [

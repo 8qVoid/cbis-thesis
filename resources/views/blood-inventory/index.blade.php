@@ -6,8 +6,8 @@
     $canManageInventory = $currentUser?->can('manage inventory') ?? false;
     $components = \App\Models\BloodInventory::COMPONENTS;
     $bloodTypes = \App\Models\BloodInventory::BLOOD_TYPES;
-    $statusClass = fn (int $units): string => $units === 0 ? 'cbis-tone-info' : ($units <= 5 ? 'cbis-tone-warning' : 'cbis-tone-success');
-    $statusLabel = fn (int $units): string => $units === 0 ? 'No stock' : ($units <= 5 ? 'Low stock' : 'In storage');
+    $statusClass = fn (int $units, string $component): string => $units === 0 ? 'cbis-tone-info' : ($units <= \App\Models\BloodInventory::lowStockThreshold($component) ? 'cbis-tone-warning' : 'cbis-tone-success');
+    $statusLabel = fn (int $units, string $component): string => $units === 0 ? 'No stock' : ($units <= \App\Models\BloodInventory::lowStockThreshold($component) ? 'Low stock' : 'In storage');
 @endphp
 
 <div class="cbis-page-heading">
@@ -30,21 +30,21 @@
 </nav>
 
 <div class="cbis-inventory-summary-grid mb-3" data-live-region="inventory-summary">
-    <section class="card cbis-inventory-summary-card">
+    <a class="card cbis-inventory-summary-card cbis-summary-link" href="#current-storage" aria-label="View {{ $totalAvailableUnits }} units in current storage">
         <small>Units in storage</small>
         <strong>{{ $totalAvailableUnits }}</strong>
         <span>Non-expired units, including reserved stock</span>
-    </section>
-    <section class="card cbis-inventory-summary-card">
+    </a>
+    <a class="card cbis-inventory-summary-card cbis-summary-link" href="#low-stock-groups" aria-label="View {{ $lowStockGroups }} low-stock groups">
         <small>Low-stock groups</small>
         <strong>{{ $lowStockGroups }}</strong>
-        <span>Blood type/component groups at 5 units or fewer</span>
-    </section>
-    <section class="card cbis-inventory-summary-card">
-        <small>Expiring soon</small>
+        <span>Groups below their component threshold</span>
+    </a>
+    <a class="card cbis-inventory-summary-card cbis-summary-link" href="{{ route('blood-inventory.index', ['expiring' => 'soon']) }}#stock-batches" aria-label="View batches expiring within 14 days across {{ $expiringStorageGroups }} blood type and component groups">
+        <small>Expiring groups · 14 days</small>
         <strong>{{ $expiringStorageGroups }}</strong>
-        <span>Groups with nearest expiry within 14 days</span>
-    </section>
+        <span>Blood type and component groups; click to see individual batches</span>
+    </a>
 </div>
 
 <section id="current-storage" class="card mb-3" data-live-region="inventory-storage">
@@ -70,12 +70,11 @@
                             href="{{ route('blood-inventory.storage', ['blood_type' => $bloodType, 'component' => $componentKey]) }}"
                             class="cbis-storage-cell"
                             role="cell"
-                            data-label="{{ $componentLabel }}"
                             aria-label="{{ $bloodType }} {{ $componentLabel }}: {{ $units }} units. View stock batches by expiry date"
                         >
                             <span class="cbis-storage-cell-top">
                                 <span class="cbis-storage-units">{{ $units }}</span>
-                                <span class="cbis-inline-status {{ $statusClass($units) }}">{{ $statusLabel($units) }}</span>
+                                <span class="cbis-inline-status {{ $statusClass($units, $componentKey) }}">{{ $statusLabel($units, $componentKey) }}</span>
                             </span>
                             @if($stock?->next_expiration)
                                 <small>{{ (int) $stock->batch_count }} batch{{ (int) $stock->batch_count === 1 ? '' : 'es' }} · Next expiry {{ \Illuminate\Support\Carbon::parse($stock->next_expiration)->format('M d, Y') }}</small>
@@ -87,6 +86,19 @@
                 </div>
             @endforeach
         </div>
+    </div>
+</section>
+
+<section id="low-stock-groups" class="card mb-3">
+    <div class="card-header cbis-card-title">Low-stock groups</div>
+    <div class="card-body d-flex flex-wrap gap-2">
+        @forelse($storageRows->filter(fn ($row) => (int) $row->units <= \App\Models\BloodInventory::lowStockThreshold($row->component)) as $row)
+            <a class="btn btn-sm cbis-low-stock-link" href="{{ route('blood-inventory.storage', ['blood_type' => $row->blood_type, 'component' => $row->component]) }}">
+                {{ $row->blood_type }} · {{ $components[$row->component] }} · {{ (int) $row->units }} unit{{ (int) $row->units === 1 ? '' : 's' }}
+            </a>
+        @empty
+            <span class="text-muted">No low-stock groups.</span>
+        @endforelse
     </div>
 </section>
 
@@ -106,7 +118,7 @@
     </form>
     <div data-live-region="inventory-batches">
     <div class="table-responsive">
-        <table class="table table-striped mb-0 cbis-fit-table cbis-inventory-table">
+        <table class="table table-striped mb-0 cbis-inventory-record-table">
             <thead>
                 <tr>
                     <th>Blood Type</th>
@@ -121,14 +133,14 @@
             <tbody>
                 @forelse($inventory as $item)
                     <tr>
-                        <td>{{ $item->blood_type }}</td>
-                        <td>{{ $item->component_label }}</td>
-                        <td>{{ $item->units_available }}</td>
-                        <td>{{ $item->expiration_date?->toDateString() }}</td>
-                        <td>{{ $item->donationRecord ? 'Donation '.$item->donationRecord->donation_no : 'Manual adjustment' }}</td>
-                        @php($displayStatus = $item->status === 'expired' || $item->expiration_date?->lt(today()) ? 'Expired' : ((int) $item->units_available === 0 ? 'Depleted' : ((int) $item->units_available <= 5 ? 'Low stock' : 'In storage')))
-                        <td><span class="badge {{ in_array($displayStatus, ['Expired', 'Depleted']) ? 'cbis-status-expired' : ($displayStatus === 'Low stock' ? 'cbis-status-low' : 'cbis-status-active') }}">{{ $displayStatus }}</span></td>
-                        <td><a href="{{ route('blood-inventory.show',$item) }}" class="btn btn-sm btn-outline-secondary">View</a></td>
+                        <td data-label="Blood type">{{ $item->blood_type }}</td>
+                        <td data-label="Component">{{ $item->component_label }}</td>
+                        <td data-label="Remaining units">{{ $item->units_available }}</td>
+                        <td data-label="Expiry">{{ $item->expiresAt()?->format('M j, Y g:i A') }} <small class="text-muted d-block">Philippine time</small></td>
+                        <td data-label="Source">{{ $item->donationRecord ? 'Donation '.$item->donationRecord->donation_no : 'Manual adjustment' }}</td>
+                        @php($displayStatus = $item->status === 'expired' || $item->isExpired() ? 'Expired' : ((int) $item->units_available === 0 ? 'Depleted' : ((int) $item->units_available <= \App\Models\BloodInventory::lowStockThreshold($item->component) ? 'Low stock' : 'In storage')))
+                        <td data-label="Status"><span class="badge {{ in_array($displayStatus, ['Expired', 'Depleted']) ? 'cbis-status-expired' : ($displayStatus === 'Low stock' ? 'cbis-status-low' : 'cbis-status-active') }}">{{ $displayStatus }}</span></td>
+                        <td data-label="Action"><div class="d-flex flex-wrap gap-1"><a href="{{ route('blood-inventory.show',$item) }}" class="btn btn-sm btn-outline-secondary">View</a>@if($canManageInventory && $item->status !== 'expired' && ! $item->isExpired())<a href="{{ route('blood-inventory.edit',$item) }}" class="btn btn-sm btn-outline-danger">Edit stock</a>@endif</div></td>
                     </tr>
                 @empty
                     <tr>

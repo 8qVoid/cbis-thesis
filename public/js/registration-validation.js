@@ -34,14 +34,16 @@
         const feedback = feedbackByField.get(field);
         if (!feedback) return;
         const invalid = !field.disabled && !field.validity.valid;
+        // The live match indicator already explains a password mismatch.
+        const showError = invalid && !(field === confirmation && field.validity.customError);
         let message = field.validationMessage;
         if (field.validity.valueMissing) {
             const label = field.labels?.[0] || field.parentElement.querySelector('label');
             const name = label?.textContent.replace(/\*/g, '').trim().replace(/\s+/g, ' ') || 'This field';
             message = `${name} is required.`;
         }
-        feedback.textContent = invalid ? message : '';
-        feedback.hidden = !invalid;
+        feedback.textContent = showError ? message : '';
+        feedback.hidden = !showError;
         field.classList.toggle('is-invalid', invalid);
         if (invalid) field.setAttribute('aria-invalid', 'true');
         else field.removeAttribute('aria-invalid');
@@ -84,23 +86,15 @@
             ? 'Use 10 or more characters with uppercase, lowercase, a number, and a symbol.' : '');
     };
 
-    const updateConfirmation = () => {
-        confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value
-            ? 'Passwords do not match.' : '');
-    };
-
     services.forEach(field => field.addEventListener('change', () => updateServices(true)));
     fields.forEach(field => {
         const update = () => {
             if (field === birthDate) updateBirthDate();
             if (field === password) updatePassword();
-            if (field === password || field === confirmation) updateConfirmation();
             if (nameFields.includes(field)) updateName(field);
-            if ((field === password || field === confirmation) && feedbackByField.get(field)?.textContent) touchedFields.add(field);
-            if (touchedFields.has(field)) showFeedback(field);
-            if (field === confirmation && feedbackByField.get(password)?.textContent) showFeedback(password);
-            if (field === password) {
-                if (touchedFields.has(confirmation)) showFeedback(confirmation);
+            if (touchedFields.has(field) && field !== confirmation) showFeedback(field);
+            if ((field === password || field === confirmation) && touchedFields.has(confirmation)) {
+                setTimeout(() => showFeedback(confirmation), 0);
             }
         };
         field.addEventListener('input', update);
@@ -123,7 +117,6 @@
         updateServices(true);
         updateBirthDate();
         updatePassword();
-        updateConfirmation();
         nameFields.forEach(updateName);
         if (!form.checkValidity()) {
             event.preventDefault();
@@ -134,6 +127,5 @@
     updateServices(!servicesError.hidden);
     updateBirthDate();
     updatePassword();
-    updateConfirmation();
     nameFields.forEach(updateName);
 })();

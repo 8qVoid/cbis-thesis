@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\DonorSelfRegisterRequest;
 use App\Models\DonationSchedule;
 use App\Models\Donor;
-use App\Models\PatientProfile;
 use App\Models\User;
 use App\Support\VerificationEmailDelivery;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +30,7 @@ class DonorAuthController extends Controller
     public function showRegister(): View
     {
         $selectedService = request()->string('service')->value();
-        $selectedService = in_array($selectedService, ['donor', 'patient'], true) ? $selectedService : 'donor';
+        $selectedService = 'donor';
         $selectedEvent = null;
         $eventId = request()->integer('event_id');
 
@@ -54,11 +53,8 @@ class DonorAuthController extends Controller
     {
         $data = $request->validated();
         $eventId = $data['event_id'] ?? null;
-        $services = $data['services'];
+        $services = ['donor'];
 
-        if ($eventId && ! in_array('donor', $services, true)) {
-            return back()->withInput()->withErrors(['services' => 'Select Donor to register for a donation activity.']);
-        }
         unset($data['event_id'], $data['services'], $data['password_confirmation']);
 
         [$user, $donor] = DB::transaction(function () use ($request, $data, $eventId, $services): array {
@@ -81,10 +77,6 @@ class DonorAuthController extends Controller
                     'blood_type' => $data['blood_type'], 'contact_number' => $data['contact_number'],
                     'email' => null, 'address' => $data['address'], 'is_eligible' => false, 'is_online_registered' => true,
                 ]);
-            }
-            if (in_array('patient', $services, true)) {
-                $roles[] = 'Patient';
-                PatientProfile::create(['user_id' => $user->id]);
             }
             $user->syncRoles($roles);
             $user->forceFill(['pending_event_id' => $eventId])->save();

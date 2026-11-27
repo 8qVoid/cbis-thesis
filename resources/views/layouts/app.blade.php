@@ -115,7 +115,7 @@
                     </form>
                 @elseif($webAuthenticated)
                     @php
-                        $roleLabel = $webUser->hasAllRoles(['Patient', 'Donor']) ? 'Patient/Donor' : ($webUser?->getRoleNames()->join(' & ') ?: 'Staff User');
+                        $roleLabel = $webUser->hasAnyRole(['Patient', 'Donor']) ? 'Donor' : ($webUser?->getRoleNames()->join(' & ') ?: 'Staff User');
                     @endphp
                     @if($showNotificationCenter)
                         <div class="dropdown me-2" data-live-notifications>
@@ -202,10 +202,8 @@
                             <form method="POST" action="{{ route('logout') }}" class="js-logout-form">@csrf<button class="dropdown-item text-danger" type="submit">Logout</button></form>
                         </div>
                     </div>
-                @else
-                    @unless(request()->routeIs('login', 'donor.register', 'password.request'))
-                        <a href="{{ route('login') }}" class="btn btn-outline-light btn-sm">Login</a>
-                    @endunless
+                @elseif(! request()->routeIs('login', 'donor.register'))
+                    <a href="{{ route('login') }}" class="btn btn-outline-light btn-sm">Log in</a>
                 @endif
             </div>
         </div>
@@ -233,16 +231,11 @@
         })();
         </script>
     @endif
-    @php
-        $summaryErrors = request()->routeIs('donor.register')
-            ? collect($errors->messages())->except(['password', 'password_confirmation'])->flatten()->all()
-            : $errors->all();
-    @endphp
-    @if($summaryErrors)
+    @if($errors->any())
         <div class="alert alert-danger" role="alert">
             <strong class="d-block mb-2">Please check the following before continuing:</strong>
             <ul class="mb-0">
-                @foreach($summaryErrors as $error)
+                @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
@@ -250,9 +243,6 @@
     @endif
     @yield('content')
 </main>
-@if($webAuthenticated && ! $webUser?->hasAnyRole(['Donor','Patient']))
-    </div>
-@endif
 <footer class="cbis-site-footer">
     <div class="cbis-site-footer-inner">
         <div class="cbis-site-footer-about">
@@ -266,6 +256,9 @@
         </div>
     </div>
 </footer>
+@if($webAuthenticated && ! $webUser?->hasAnyRole(['Donor','Patient']))
+    </div>
+@endif
 <div class="modal fade" id="cbisConfirmModal" tabindex="-1" aria-labelledby="cbisConfirmTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content cbis-confirm-modal">
@@ -292,6 +285,12 @@
 @endunless
 <script src="{{ asset('js/cbis-maps.js') }}?v={{ filemtime(public_path('js/cbis-maps.js')) }}"></script>
 <script>
+const cbisStaffNavbar = document.querySelector('body:has(.cbis-staff-shell) .cbis-navbar');
+if (cbisStaffNavbar && window.ResizeObserver) {
+    new ResizeObserver(() => {
+        document.documentElement.style.setProperty('--cbis-staff-navbar-height', `${cbisStaffNavbar.getBoundingClientRect().height}px`);
+    }).observe(cbisStaffNavbar);
+}
 let cbisPendingConfirmForm = null;
 let cbisPendingConfirmSubmitter = null;
 const cbisConfirmModalElement = document.getElementById('cbisConfirmModal');
@@ -457,16 +456,5 @@ window.addEventListener('storage', (event) => {
 <script src="{{ asset('js/form-ui.js') }}?v={{ filemtime(public_path('js/form-ui.js')) }}"></script>
 @livewireScripts
 @stack('scripts')
-<script>
-(() => {
-    const header = document.querySelector('.cbis-navbar');
-    if (!header || !document.querySelector('.cbis-staff-shell')) return;
-    const syncHeaderHeight = () => {
-        document.documentElement.style.setProperty('--cbis-header-height', header.getBoundingClientRect().height + 'px');
-    };
-    new ResizeObserver(syncHeaderHeight).observe(header);
-    syncHeaderHeight();
-})();
-</script>
 </body>
 </html>
