@@ -174,7 +174,13 @@ class CreateDonationRecord extends Component
 
         $data['recorded_by'] = $user->id;
         $record = DB::transaction(function () use ($data) {
+            \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at']);
             $record = DonationRecord::create($data);
+            \App\Support\DonationConfirmation::sendAfterCommit($record);
+            \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')
+                ->where('scheduled_at', '<=', now())->update(['status' => 'completed']);
+            \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')
+                ->where('scheduled_at', '>', now())->update(['status' => 'cancelled']);
             $this->markEventRegistrationAsAttended($record);
             event(new DonationRecorded($record));
             $this->logAudit('donation_record.created', $record, $data);

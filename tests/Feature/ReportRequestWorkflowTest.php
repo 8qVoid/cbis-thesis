@@ -75,6 +75,19 @@ class ReportRequestWorkflowTest extends TestCase
         $this->assertSame(5, ReportRequest::count());
     }
 
+    public function test_direct_pdf_export_prints_philippine_time_even_with_utc_server_clock(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-09-30 03:35:00', 'UTC'));
+        \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')->once()
+            ->withArgs(fn ($view, $data) => $view === 'reports.pdf.selected'
+                && $data['printedAt'] === 'Sep 30, 2026 11:35 AM PHT')
+            ->andReturnSelf();
+        \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('download')->once()->andReturn(response('PDF'));
+        $this->actingAs($this->qao)->get(route('reports.pdf', [
+            'requested_by' => 'Mark Erezuela',
+        ]))->assertOk();
+    }
+
     public function test_bbs_requests_stock_summary_and_downloads_only_after_qao_approval(): void
     {
         $stock = BloodInventory::create([

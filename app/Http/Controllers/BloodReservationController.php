@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\BloodInventory;
+use App\Models\BloodRelease;
+use App\Events\BloodReleased;
+use App\Traits\LogsAudit;
 use App\Models\BloodReservation;
 use App\Models\Facility;
 use App\Models\User;
@@ -20,11 +23,12 @@ use Illuminate\View\View;
 
 class BloodReservationController extends Controller
 {
+    use LogsAudit;
     public function index(): View
     {
         $filters = request()->validate(['status' => ['nullable', 'in:pending']]);
         $user = auth()->user();
-        if ($user->hasRole('Patient')) {
+        if ($user->hasPatientAccess()) {
             $reservations = $user->bloodReservations()->with('facility')->when($filters['status'] ?? null, fn ($query) => $query->whereIn('status', ['submitted', 'under_review']))->latest()->paginate(15)->withQueryString();
         } else {
             abort_unless($user->can('process reservations') || $user->can('monitor reservations'), 403);
@@ -41,7 +45,7 @@ class BloodReservationController extends Controller
 
     public function create(): View
     {
-        abort_unless(auth()->user()->hasRole('Patient'), 403);
+        abort_unless(auth()->user()->hasPatientAccess(), 403);
         $facilities = Facility::whereIn('id', MainChapter::ids())->get();
         $identityDocument = auth()->user()->latestIdentityDocument;
 
@@ -50,7 +54,7 @@ class BloodReservationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless(auth()->user()->hasRole('Patient'), 403);
+        abort_unless(auth()->user()->hasPatientAccess(), 403);
         $user = auth()->user();
         $data = $request->validate([
             'facility_id' => ['required', Rule::exists('facilities', 'id')->where('is_main_chapter', true)->where('is_active', true)->whereNull('deleted_at')], 'blood_type' => ['required', 'in:'.implode(',', BloodInventory::BLOOD_TYPES)],
@@ -102,7 +106,7 @@ class BloodReservationController extends Controller
     public function document(Request $request, BloodReservation $reservation, int $document)
     {
         $user = auth()->user();
-        $isOwner = $user->hasRole('Patient') && $reservation->patient_user_id === $user->id;
+        $isOwner = $user->hasPatientAccess() && $reservation->patient_user_id === $user->id;
         $isFacilityBbs = $user->can('process reservations') && $user->facility_id === $reservation->facility_id && MainChapter::contains($user->facility_id);
         abort_unless($isOwner || $isFacilityBbs, 403);
         $record = $reservation->documents()->findOrFail($document);
@@ -160,6 +164,32 @@ class BloodReservationController extends Controller
                 throw ValidationException::withMessages(['status' => 'This request already has recorded releases and cannot be rejected.']);
             }
             $reservation->update([...$data, 'reviewed_by' => auth()->id(), 'reviewed_at' => now()]);
+            if ($data['status'] === 'approved') {
+                $remaining = $reservation->units_requested;
+                $batches = BloodInventory::where('facility_id', $reservation->facility_id)
+                    ->where('blood_type', $reservation->blood_type)->where('component', $reservation->component)
+                    ->whereIn('status', ['active', 'low_stock'])->where('units_available', '>', 0)
+                    ->notExpired()->orderBy('expiration_date')->orderBy('expiration_time')->orderBy('id')
+                    ->lockForUpdate()->get();
+                foreach ($batches as $batch) {
+                    if ($remaining <= 0) break;
+                    $units = min($remaining, $batch->units_available);
+                    $release = BloodRelease::create([
+                        'facility_id' => $reservation->facility_id, 'blood_inventory_id' => $batch->id,
+                        'blood_reservation_id' => $reservation->id, 'released_by' => auth()->id(),
+                        'patient_name' => $reservation->patient->name, 'units_released' => $units,
+                        'released_at' => now(), 'purpose' => 'Automatically released on staff approval',
+                    ]);
+                    event(new BloodReleased($release));
+                    $this->logAudit('blood_release.created', $release, ['automatic_on_approval' => true], $request);
+                    $remaining -= $units;
+                }
+                if ($remaining > 0) {
+                    throw ValidationException::withMessages(['status' => 'Stock changed. No approval or release was saved. Please retry.']);
+                }
+                $reservation->update(['status' => 'fulfilled']);
+            }
+
         });
         // A mail outage must not turn a saved decision into an apparent failure.
         try {
@@ -170,7 +200,8 @@ class BloodReservationController extends Controller
 
         return back()->with('success', 'Reservation status updated. '.match ($reservation->status) {
             'under_review' => 'Review the submitted documents before saving a decision.',
-            'approved' => 'Stock is reserved. Record the blood release when the units are issued.',
+            'approved' => 'Stock is reserved.',
+            'fulfilled' => 'Approved and released. Stock was deducted automatically.',
             'rejected' => 'The patient can see the decision and review notes in their account.',
             default => 'The latest status is shown in the request details.',
         });
@@ -179,7 +210,7 @@ class BloodReservationController extends Controller
     private function authorizeView(BloodReservation $reservation): void
     {
         $user = auth()->user();
-        if ($user->hasRole('Patient')) {
+        if ($user->hasPatientAccess()) {
             abort_unless($reservation->patient_user_id === $user->id, 403);
 
             return;

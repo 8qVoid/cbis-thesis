@@ -51,6 +51,7 @@
                     <option value="all" @selected(($alertType ?? 'all') === 'all')>All updates</option>
                     @if(auth()->user()->hasPatientAccess())<option value="reservation_status" @selected(($alertType ?? 'all') === 'reservation_status')>Blood requests</option>@endif
                     @if(auth()->user()->hasDonorAccess())<option value="event" @selected(($alertType ?? 'all') === 'event')>Donation activities</option>@endif
+                    <option value="donation_update" @selected(($alertType ?? 'all') === 'donation_update')>Appointments and donations</option>
                     @if(auth()->user()->hasDonorAccess())<option value="screening" @selected(($alertType ?? 'all') === 'screening')>Donation screening</option>@endif
                 </select>
             </div>
@@ -106,6 +107,8 @@
                                     <div>Screening: {{ str($data['status'] ?? 'awaiting')->headline() }}</div>
                                     <div>{{ $data['donor_message'] ?? '' }}</div>
                                     <a href="{{ route('account.dashboard', ['view' => 'donor']) }}">View screening status</a>
+                                @elseif($notification->type === \App\Notifications\DonorUpdate::class)
+                                    <div>{{ $data['message'] ?? '' }}</div>
                                 @elseif($notification->type === $eventPostedType)
                                     <div>{{ $data['event_title'] ?? 'Donation activity' }}</div>
                                     <div class="text-muted small">{{ $data['event_date'] ?? 'Date to be announced' }} · {{ $data['facility_name'] ?? 'Facility to be announced' }}</div>

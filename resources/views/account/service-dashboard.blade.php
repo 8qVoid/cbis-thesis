@@ -15,6 +15,7 @@
     </div>
     @if($showDonor)
         @include('account.screening-status')
+    @include('account.donation-preparation')
         <div class="cbis-reference-metrics" data-live-region="account-donor-metrics">
             <section class="card"><span class="cbis-reference-icon"><x-ui.icon name="drop" /></span><div><small>Blood type</small><strong>{{ $donor?->blood_type ?? 'Not recorded' }}</strong></div></section>
             <section class="card"><span class="cbis-reference-icon"><x-ui.icon name="pin" /></span><div><small>Donations</small><strong>{{ $donationHistory->count() }}</strong></div></section>

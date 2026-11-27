@@ -9,25 +9,25 @@
 <div class="cbis-page-heading">
     <div>
         <h1 class="cbis-page-title mb-0">User Management</h1>
-        <p class="cbis-page-subtitle">Manage staff and public accounts. Donors and patients are public users.</p>
+        <p class="cbis-page-subtitle">Manage staff and public accounts. Donor accounts include blood requests.</p>
     </div>
     @if($canCreateStaff)
         <a href="{{ route('staff-users.create') }}" class="btn btn-danger">Create Staff Account</a>
     @endif
 </div>
 <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Account category">
-    @foreach(['all' => 'All users', 'staff' => 'Staff', 'public' => 'Donor/Patient'] as $value => $label)
+    @foreach(['all' => 'All users', 'staff' => 'Staff', 'public' => 'Donor'] as $value => $label)
         <a class="btn {{ $category === $value ? 'btn-danger' : 'btn-outline-secondary' }}" @if($category === $value) aria-current="page" @endif
            href="{{ route('staff-users.index', [...request()->except(['page', 'category', 'role']), 'category' => $value]) }}">{{ $label }}</a>
     @endforeach
 </nav>
-<details class="cbis-help mb-3"><summary>Staff roles and public services</summary><p class="mt-2 mb-0">QAO reviews activities and manages accounts. Event Facilitators organize activities. Blood Bank Staff handle screening, inventory, and blood requests. Donor and Patient are public services; one person can use both.</p></details>
+<details class="cbis-help mb-3"><summary>Staff roles and public services</summary><p class="mt-2 mb-0">QAO reviews activities and manages accounts. Event Facilitators organize activities. Blood Bank Staff handle screening, inventory, and blood requests. Donor accounts include donations and blood requests.</p></details>
 <form method="GET" class="card card-body mb-3" data-auto-filter="true" data-auto-search="true">
     <input type="hidden" name="category" value="{{ $category }}">
     <div class="row g-3 align-items-end">
         <div class="col-lg-4 col-md-6"><label for="user-search" class="form-label">Search users</label><input id="user-search" name="q" value="{{ request('q') }}" maxlength="100" class="form-control" placeholder="Name, email or phone"></div>
         <div class="col-lg-3 col-md-6"><label for="user-role" class="form-label">Role / services</label><select id="user-role" name="role" class="form-select"><option value="">All roles</option>
-            @foreach(['Quality Assurance Officer'=>'QAO', 'Event Facilitator'=>'Event Facilitator', 'Blood Bank Staff'=>'Blood Bank Staff', 'donor'=>'Donor only', 'patient'=>'Patient only', 'both'=>'Patient/Donor'] as $value=>$label)
+            @foreach(['Quality Assurance Officer'=>'QAO', 'Event Facilitator'=>'Event Facilitator', 'Blood Bank Staff'=>'Blood Bank Staff', 'donor'=>'Donor'] as $value=>$label)
                 @if($category === 'all' || ($category === 'staff' && !in_array($value, ['donor','patient','both'])) || ($category === 'public' && in_array($value, ['donor','patient','both'])))<option value="{{ $value }}" @selected(request('role') === $value)>{{ $label }}</option>@endif
             @endforeach
         </select></div>
@@ -46,7 +46,7 @@
             <td><div class="fw-semibold">{{ $user->name }}</div><small class="text-muted">{{ $user->hasAnyRole(['Quality Assurance Officer', 'Event Facilitator', 'Blood Bank Staff']) ? 'Staff account' : 'Public account' }}</small></td>
             <td><div class="text-break">{{ $user->email }}</div><small class="text-muted">{{ $user->phone ?: 'No phone recorded' }}</small></td>
             <td>{{ $user->facility->name ?? 'Not assigned' }}</td>
-            <td>{{ $user->hasAllRoles(['Donor','Patient']) ? $user->getRoleNames()->reject(fn ($role) => in_array($role, ['Donor','Patient']))->push('Patient/Donor')->implode(', ') : $user->getRoleNames()->implode(', ') }}</td>
+            <td>{{ $user->hasAllRoles(['Donor','Patient']) ? $user->getRoleNames()->reject(fn ($role) => in_array($role, ['Donor','Patient']))->push('Donor')->implode(', ') : $user->getRoleNames()->implode(', ') }}</td>
             <td>
                 <span class="badge {{ $user->is_active ? 'cbis-status-active' : 'cbis-status-expired' }}">
                     {{ $user->is_active ? 'Active' : 'Inactive' }}

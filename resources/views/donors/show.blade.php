@@ -52,4 +52,5 @@
     </div>
 </section>
 @endcan
+@include('donors.appointment')
 @endsection

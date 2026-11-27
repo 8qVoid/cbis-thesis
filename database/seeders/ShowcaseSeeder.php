@@ -133,14 +133,17 @@ class ShowcaseSeeder extends Seeder
                     'email_verified_at' => now(), 'is_active' => true, 'is_showcase' => true,
                 ])->save();
                 $user->syncRoles(array_values(array_filter([
-                    $isDonor ? 'Donor' : null, $isPatient ? 'Patient' : null,
+                    'Donor',
                 ])));
             }
             if ($user->trashed()) {
                 continue;
             }
+            if (! $user->hasRole('Donor') || $user->hasRole('Patient')) {
+                $user->syncRoles(['Donor']);
+            }
 
-            if ($isDonor && $user->hasRole('Donor')) {
+            if ($user->hasRole('Donor')) {
                 $donor = Donor::withTrashed()->firstOrCreate(['user_id' => $user->id], [
                     'facility_id' => $main->id, 'first_name' => $first, 'last_name' => $last,
                     'birth_date' => $birth, 'sex' => $sex, 'blood_type' => $types[($number - 1) % count($types)],
@@ -156,10 +159,10 @@ class ShowcaseSeeder extends Seeder
                             'review_on' => $eligible ? null : today()->addDays(30),
                         ]);
                     }
-                    $donors[] = $donor;
+                    if ($isDonor) $donors[] = $donor;
                 }
             }
-            if ($isPatient && $user->hasRole('Patient')) {
+            if ($isPatient && $user->hasRole('Donor')) {
                 PatientProfile::firstOrCreate(['user_id' => $user->id]);
                 $patients[] = $user;
             }

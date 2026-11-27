@@ -63,7 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isBloodBankStaff(): bool { return $this->hasRole(['Blood Bank Staff', 'Medical Staff / Nurse']); }
     public function isEventFacilitator(): bool { return $this->hasRole(['Event Facilitator', 'Facilitator']); }
     public function hasDonorAccess(): bool { return $this->hasRole('Donor'); }
-    public function hasPatientAccess(): bool { return $this->hasRole('Patient'); }
+    public function hasPatientAccess(): bool { return $this->hasAnyRole(['Donor', 'Patient']); }
 
     public function donorProfile(): HasOne { return $this->hasOne(Donor::class); }
     public function patientProfile(): HasOne { return $this->hasOne(PatientProfile::class); }

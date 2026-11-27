@@ -94,17 +94,26 @@ class DemoDataScenario
             if (! $user->exists) {
                 // Angela is the public donor/patient testing account. Keep the
                 // credential out of source; only its bcrypt hash is stored here.
-                $attributes['password'] = $person['key'] === 'angela-dela-cruz'
-                    ? '$2y$12$VP4/1//OaTALw8pp2MaXB.g9l/dP7ozyP4KXp58tWved10qdD0y6u'
-                    : Hash::make(Str::random(64));
+                $attributes['password'] = Hash::make(Str::random(64));
                 $user->forceFill($attributes)->save();
-                $user->syncRoles($person['roles']);
+                if ($person['key'] === 'angela-dela-cruz') {
+                    // Preserve the existing local showcase credential without passing
+                    // a precomputed hash through Laravel's hashed model cast.
+                    DB::table('users')->where('id', $user->id)->update([
+                        'password' => '$2y$12$VP4/1//OaTALw8pp2MaXB.g9l/dP7ozyP4KXp58tWved10qdD0y6u',
+                    ]);
+                    $user->refresh();
+                }
+                $user->syncRoles(['Donor']);
             } elseif ($user->email !== $email || ! $user->is_showcase) {
                 $user->forceFill(['email' => $email, 'is_showcase' => true])->save();
             }
 
             $donor = Donor::withTrashed()->where('user_id', $user->id)->first();
-            if (! $user->trashed() && $user->hasRole('Donor') && ! $donor) {
+            if (! $user->trashed() && (! $user->hasRole('Donor') || $user->hasRole('Patient'))) {
+                $user->syncRoles(['Donor']);
+            }
+            if (! $user->trashed() && ! $donor) {
                 $donor = Donor::create([
                     'user_id' => $user->id,
                     'facility_id' => null, 'first_name' => $person['first'], 'middle_name' => $person['middle'],
@@ -113,7 +122,7 @@ class DemoDataScenario
                     'address' => $person['address'], 'is_eligible' => false, 'is_online_registered' => true,
                 ]);
             }
-            if (! $user->trashed() && $user->hasRole('Patient')) {
+            if (! $user->trashed() && in_array('Patient', $person['roles'], true)) {
                 PatientProfile::firstOrCreate(['user_id' => $user->id]);
             }
             $accounts[$person['key']] = ['user' => $user, 'donor' => $donor];

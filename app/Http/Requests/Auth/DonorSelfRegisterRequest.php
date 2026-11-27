@@ -22,6 +22,7 @@ class DonorSelfRegisterRequest extends BaseFormRequest
     protected function prepareForValidation(): void
     {
         parent::prepareForValidation();
+        $this->merge(['services' => ['donor']]);
 
         if ($this->filled('contact_number')) {
             $normalized = PhilippinePhone::normalizeMobileInput((string) $this->input('contact_number'));
@@ -33,7 +34,7 @@ class DonorSelfRegisterRequest extends BaseFormRequest
     {
         return [
             'services' => ['required', 'array', 'min:1'],
-            'services.*' => ['required', 'distinct', Rule::in(['donor', 'patient'])],
+            'services.*' => ['required', 'distinct', Rule::in(['donor'])],
             'event_id' => ['nullable', 'integer', 'exists:donation_schedules,id'],
             'first_name' => ['required', 'string', 'max:80', 'regex:/^[\pL\s.\'-]+$/u'],
             'last_name' => ['required', 'string', 'max:80', 'regex:/^[\pL\s.\'-]+$/u'],

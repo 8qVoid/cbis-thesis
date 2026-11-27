@@ -115,7 +115,7 @@
                     </form>
                 @elseif($webAuthenticated)
                     @php
-                        $roleLabel = $webUser->hasAllRoles(['Patient', 'Donor']) ? 'Patient/Donor' : ($webUser?->getRoleNames()->join(' & ') ?: 'Staff User');
+                        $roleLabel = $webUser->hasAnyRole(['Patient', 'Donor']) ? 'Donor' : ($webUser?->getRoleNames()->join(' & ') ?: 'Staff User');
                     @endphp
                     @if($showNotificationCenter)
                         <div class="dropdown me-2" data-live-notifications>

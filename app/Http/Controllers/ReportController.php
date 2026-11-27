@@ -78,7 +78,7 @@ class ReportController extends Controller
             'periodLabel' => $periodLabel,
             'requestedBy' => trim($requester),
             'printedBy' => auth()->user()->name,
-            'printedAt' => now()->format('M d, Y g:i A'),
+            'printedAt' => now()->timezone('Asia/Manila')->format('M d, Y g:i A').' PHT',
         ]);
 
         $fileName = 'bacolod-reports-'.$this->filePeriodSlug($periodMode, $selectedMonth, $from, $to).'.pdf';
@@ -107,7 +107,7 @@ class ReportController extends Controller
                 $periodLabel,
                 trim($requester),
                 auth()->user()->name,
-                now()->format('M d, Y g:i A'),
+                now()->timezone('Asia/Manila')->format('M d, Y g:i A').' PHT',
             ),
             $fileName
         );

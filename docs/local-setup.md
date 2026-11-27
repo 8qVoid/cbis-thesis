@@ -32,10 +32,28 @@ The optional `start-local.ps1` helper starts only queue/scheduler workers, not t
 ## Data and security
 
 - `.env`, database data, uploaded documents, `vendor`, and `node_modules` are not distributed by Git. Each clone needs setup; a clone does not copy existing accounts or patient records.
-- New installations get only the seeded main chapter and demonstration staff accounts. Donor and Patient accounts are created through public registration.
+- New installations get only the seeded main chapter and demonstration staff accounts. Public Donor accounts are created through registration; each can donate and request blood.
 - Use synthetic data for demonstrations. Default passwords, debug mode, and the local server are not a production deployment configuration.
 - Back up existing data before migrations. Keep `APP_KEY` unchanged on an existing installation.
 
 ## Verification
 
 Run `php artisan config:clear`, `php artisan test`, and `npm run build`. The tests use in-memory SQLite as configured in `phpunit.xml`, not your MySQL application database. They require PDO SQLite and GD for fake upload tests.
+
+## Updating an installation that already has data
+
+From the project directory, run `git status` first. Keep any local edits and your `.env`; make a backup of your MySQL database and `storage/app` before updating. Then run:
+
+```powershell
+git pull --ff-only origin main
+composer install --no-interaction
+npm ci
+npm run build
+php artisan migrate
+php artisan optimize:clear
+php artisan storage:link
+```
+
+Do not run `migrate:fresh`, `db:wipe`, or `showcase:populate` when you need to retain existing data. The migration adds donation appointments and gives existing public Patient accounts the Donor role while preserving their requests and profiles. New registration uses one Donor role. Existing blood request approvals remain in their prior state; new approvals automatically create release records and deduct matching stock in one transaction.
+
+Blood Bank Staff schedule donation appointments on a donor record in Philippine time. The donor sees the time in the dashboard and receives a dashboard/email notice if mail delivery is configured. Recording an actual donation sends its confirmation and shows the earliest next whole-blood donation date, three calendar months later; staff still screen eligibility. PDF/Excel export generation times and release times display PHT.

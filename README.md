@@ -9,12 +9,12 @@ Blood inventory and patient reservation processing belong exclusively to the Bac
 - Blood inventory managed only at the Bacolod main chapter
 - Four blood components: whole blood, packed red blood cells, platelet concentrate, and fresh frozen plasma
 - Donation and bloodletting records
-- Patient blood reservations with a required doctor's blood request/prescription and an ID that can be uploaded or reused from the account
+- Donor blood requests with a required doctor's blood request/prescription and an ID that can be uploaded or reused from the account; staff approval deducts eligible stock and records the release
 - Event scheduling with QAO approval before map publication
 - Low-stock, reservation, and event-review notifications
 - Facility-specific summaries and QAO report exports
 - Public facility and approved-event map
-- One public account that can enable Donor services, Patient services, or both
+- One Donor account for donation history, appointments, and blood requests
 
 ## Role Access
 
@@ -104,9 +104,9 @@ Cannot:
 - Approve or process their own reservation
 - View internal inventory quantities or other patients' records
 
-## Donor and Patient Accounts
+## Donor Accounts
 
-A person uses one account and one personal profile. During registration, they may select Donor, Patient, or both services. Services can be enabled later without creating a duplicate person or losing existing history.
+A person uses one Donor account for event registration, donation history, and blood requests. Existing Patient accounts are consolidated by the update migration while their records remain available.
 
 Uploading an ID at registration is optional. A public account holder can add or replace the saved ID from **My Profile**. A patient can also upload an ID with a blood reservation; that copy becomes the saved ID for future requests. Each reservation keeps a reference to the exact ID copy used for that request, so replacing the saved ID does not change earlier submissions. Blood Bank Staff still review the submitted documents when processing a reservation.
 
@@ -115,8 +115,8 @@ Uploading an ID at registration is optional. A public account holder can add or 
 1. A patient submits a reservation and required documents.
 2. QAO and the Bacolod main chapter's Blood Bank Staff receive a notification.
 3. Blood Bank Staff review the requirements.
-4. The request moves through `Submitted`, `Under Review`, `Approved` or `Rejected`, then `Fulfilled` when released.
-5. Approval is blocked when the selected facility lacks sufficient unexpired stock for the requested blood type and component.
+4. Staff approval creates release records, deducts matching available stock in earliest-expiry order, and marks the request `Fulfilled`. Staff can reject the request instead.
+5. Approval is blocked when the selected facility lacks sufficient unexpired, unreserved stock for the requested blood type and component; no partial release is saved.
 
 ## Inventory Report Requests
 
@@ -234,7 +234,7 @@ These credentials are for local development only:
 | Event Facilitator | `facilitator@gmail.com` | `password` |
 | Blood Bank Staff | `bbs@gmail.com` | `password` |
 
-The seed creates the Bacolod main chapter and these three staff accounts. Register Donor/Patient accounts through **Register as Donor or Patient**. QAO can add activity branches and assign Event Facilitators; Blood Bank Staff must belong to the main chapter. Existing prototype account display names may differ from their role badge. Change default passwords before using real data or exposing the site publicly.
+The seed creates the Bacolod main chapter and these three staff accounts. Register public accounts through **Create account**. QAO can add activity branches and assign Event Facilitators; Blood Bank Staff must belong to the main chapter. Existing prototype account display names may differ from their role badge. Change default passwords before using real data or exposing the site publicly.
 
 ## Testing
 

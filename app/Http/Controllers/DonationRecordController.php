@@ -43,7 +43,13 @@ class DonationRecordController extends Controller
         }
         $data['recorded_by'] = auth()->id();
         $record = DB::transaction(function () use ($data, $request) {
+            \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at']);
             $record = DonationRecord::create($data);
+            \App\Support\DonationConfirmation::sendAfterCommit($record);
+            \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')
+                ->where('scheduled_at', '<=', now())->update(['status' => 'completed']);
+            \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')
+                ->where('scheduled_at', '>', now())->update(['status' => 'cancelled']);
             event(new DonationRecorded($record));
             $this->logAudit('donation_record.created', $record, $data, $request);
 
@@ -89,6 +95,9 @@ class DonationRecordController extends Controller
                         throw ValidationException::withMessages([$field => 'This donation has already created inventory. Its donor, stock details and verification status cannot be changed here.']);
                     }
                 }
+            }
+            if ($record->donor_id != $data['donor_id'] || $record->donated_at->ne(\Illuminate\Support\Carbon::parse($data['donated_at']))) {
+                \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at'], $record->id);
             }
             $record->update($data);
             event(new DonationRecorded($record->fresh()));
