@@ -17,7 +17,7 @@ class StoreBloodReleaseRequest extends BaseFormRequest
     {
         return [
             'facility_id' => ['nullable', 'integer', 'exists:facilities,id'],
-            'blood_inventory_id' => ['required', 'integer', 'exists:blood_inventory,id'],
+            'blood_inventory_id' => ['required_without:blood_reservation_id', 'nullable', 'integer', 'exists:blood_inventory,id'],
             'blood_reservation_id' => ['nullable', 'integer', 'exists:blood_reservations,id'],
             'patient_name' => ['nullable', 'string', 'max:255'],
             'requesting_unit' => ['nullable', 'string', 'max:255'],
@@ -34,6 +34,10 @@ class StoreBloodReleaseRequest extends BaseFormRequest
         $validator->after(function (Validator $validator): void {
             if ($validator->errors()->isNotEmpty()) {
                 return;
+            }
+
+            if ($this->filled('blood_reservation_id')) {
+                return; // Reservation stock is validated and allocated transactionally in the controller.
             }
 
             $user = $this->user();

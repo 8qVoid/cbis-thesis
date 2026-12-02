@@ -19,6 +19,13 @@
     @if($donor)
     @php($nextDonationDate = \App\Support\DonationInterval::nextDate($donor->id))
     <section class="card card-body mb-3">
+        <h2 class="h5">Blood donor interview</h2>
+        <p class="mb-2">Complete the health questions and declaration on the day you donate. Blood Bank Staff review your answers and perform screening before collection.</p>
+        @php($todayInterview = $donor->interviews()->latest('declared_at')->first())
+        <p class="mb-2">{{ $todayInterview?->declared_at?->timezone('Asia/Manila')->toDateString() === now('Asia/Manila')->toDateString() ? 'Interview submitted today.' : 'No interview submitted today.' }}</p>
+        <div><a class="btn btn-outline-danger" href="{{ route('donor.interview.create') }}">Fill out interview sheet</a></div>
+    </section>
+    <section class="card card-body mb-3">
         <h2 class="h5">Next whole-blood donation</h2>
         <p class="mb-0">{{ $nextDonationDate ? $nextDonationDate->format('M d, Y').' or later' : 'No previous donation recorded' }}. Staff screening is required at each visit.</p>
     </section>

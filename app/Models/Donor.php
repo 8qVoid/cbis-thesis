@@ -74,6 +74,11 @@ class Donor extends Authenticatable
         return $this->hasMany(DonationRecord::class);
     }
 
+    public function interviews(): HasMany
+    {
+        return $this->hasMany(DonorInterview::class);
+    }
+
     public function eventRegistrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);

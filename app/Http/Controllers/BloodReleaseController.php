@@ -57,56 +57,114 @@ class BloodReleaseController extends Controller
     public function store(StoreBloodReleaseRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $inventory = FacilityScope::apply(BloodInventory::query(), auth()->user())
-            ->findOrFail($data['blood_inventory_id']);
-        $data['facility_id'] = $inventory->facility_id;
+        $reservationId = $data['blood_reservation_id'] ?? null;
+        $inventory = $reservationId
+            ? null
+            : FacilityScope::apply(BloodInventory::query(), auth()->user())->findOrFail($data['blood_inventory_id']);
+        $facilityId = $reservationId
+            ? FacilityScope::apply(BloodReservation::query(), auth()->user())->findOrFail($reservationId)->facility_id
+            : $inventory?->facility_id;
+        $data['facility_id'] = $facilityId;
         $data['released_by'] = auth()->id();
 
-        $release = DB::transaction(function () use ($data) {
-            // Serialize allocations and releases within the main chapter.
-            Facility::whereKey($data['facility_id'])->lockForUpdate()->firstOrFail();
-            $stock = BloodInventory::whereKey($data['blood_inventory_id'])->lockForUpdate()->firstOrFail();
+        $releases = DB::transaction(function () use ($data, $reservationId, $facilityId) {
             $reservation = null;
-            if (! empty($data['blood_reservation_id'])) {
-                $reservation = BloodReservation::where('facility_id', $data['facility_id'])
-                    ->lockForUpdate()->findOrFail($data['blood_reservation_id']);
-                if ($reservation->status !== 'approved' || $reservation->blood_type !== $stock->blood_type || $reservation->component !== $stock->component) {
-                    throw ValidationException::withMessages(['blood_reservation_id' => 'Select approved reservation stock with the exact requested blood type and component.']);
+            if ($reservationId) {
+                $reservation = FacilityScope::apply(BloodReservation::query(), auth()->user())->findOrFail($reservationId);
+            }
+
+            // Serialize stock allocations and releases within the facility.
+            Facility::whereKey($facilityId)->lockForUpdate()->firstOrFail();
+
+            if ($reservation) {
+                $reservation = BloodReservation::where('facility_id', $facilityId)->lockForUpdate()->findOrFail($reservationId);
+                if ($reservation->status !== 'approved') {
+                    throw ValidationException::withMessages(['blood_reservation_id' => 'Only an approved reservation can be released.']);
                 }
-                $remaining = $reservation->units_requested - $reservation->releases()->sum('units_released');
-                if ($data['units_released'] > $remaining) {
+
+                $reservationRemaining = $reservation->units_requested - $reservation->releases()->sum('units_released');
+                if ($data['units_released'] > $reservationRemaining) {
                     throw ValidationException::withMessages(['units_released' => 'This exceeds the remaining units on the reservation.']);
                 }
-                $data['patient_name'] = $reservation->patient->name;
+
+                $batches = BloodInventory::where('facility_id', $facilityId)
+                    ->where('blood_type', $reservation->blood_type)
+                    ->where('component', $reservation->component)
+                    ->whereIn('status', ['active', 'low_stock'])
+                    ->where('units_available', '>', 0)
+                    ->notExpired()
+                    ->orderBy('expiration_date')->orderBy('expiration_time')->orderBy('id')
+                    ->lockForUpdate()->get();
+                $available = (int) $batches->sum('units_available');
+                $reserved = ReservedStock::outstanding($facilityId, $reservation->blood_type, $reservation->component, $reservation->id);
+                if ($available - $reserved < $data['units_released']) {
+                    throw ValidationException::withMessages(['units_released' => 'There are not enough unreserved, unexpired matching units to complete this release.']);
+                }
+
+                $remaining = (int) $data['units_released'];
+                $created = collect();
+                foreach ($batches as $batch) {
+                    if ($remaining <= 0) {
+                        break;
+                    }
+                    $units = min($remaining, (int) $batch->units_available);
+                    $release = BloodRelease::create([
+                        ...$data,
+                        'facility_id' => $facilityId,
+                        'blood_inventory_id' => $batch->id,
+                        'blood_reservation_id' => $reservation->id,
+                        'patient_name' => $reservation->patient->name,
+                        'units_released' => $units,
+                    ]);
+                    event(new BloodReleased($release));
+                    $created->push($release);
+                    $remaining -= $units;
+                }
+                if ($remaining > 0) {
+                    throw ValidationException::withMessages(['units_released' => 'Stock changed. No release was saved. Please retry.']);
+                }
+
+                if ($reservation->releases()->sum('units_released') >= $reservation->units_requested) {
+                    $reservation->update(['status' => 'fulfilled', 'reviewed_by' => auth()->id(), 'reviewed_at' => now()]);
+                }
+
+                return $created;
             }
-            $totalAvailable = BloodInventory::where('facility_id', $data['facility_id'])
+
+            $stock = BloodInventory::whereKey($data['blood_inventory_id'])->lockForUpdate()->firstOrFail();
+            $totalAvailable = BloodInventory::where('facility_id', $facilityId)
                 ->where('blood_type', $stock->blood_type)->where('component', $stock->component)
                 ->whereIn('status', ['active', 'low_stock'])->notExpired()->sum('units_available');
-            $reserved = ReservedStock::outstanding($data['facility_id'], $stock->blood_type, $stock->component, $reservation?->id);
+            $reserved = ReservedStock::outstanding($facilityId, $stock->blood_type, $stock->component);
             if ($totalAvailable - $reserved < $data['units_released']) {
-                throw ValidationException::withMessages(['units_released' => 'These units are committed to other approved reservations. Open the relevant reservation to release its blood.']);
+                throw ValidationException::withMessages(['units_released' => 'These units are committed to approved reservations. Open the relevant reservation to release its blood.']);
             }
+
             $release = BloodRelease::create($data);
             event(new BloodReleased($release));
-            if ($reservation && $reservation->releases()->sum('units_released') >= $reservation->units_requested) {
-                $reservation->update(['status' => 'fulfilled', 'reviewed_by' => auth()->id(), 'reviewed_at' => now()]);
-            }
 
-            return $release;
+            return collect([$release]);
         });
 
-        $this->logAudit('blood_release.created', $release, $data, $request);
+        foreach ($releases as $release) {
+            $this->logAudit('blood_release.created', $release, $data, $request);
+        }
 
-        if ($release->reservation?->status === 'fulfilled') {
+        $reservation = $reservationId
+            ? FacilityScope::apply(BloodReservation::query()->with('patient'), auth()->user())->findOrFail($reservationId)
+            : null;
+        if ($reservation?->status === 'fulfilled') {
             try {
-                $release->reservation->patient->notify(new BloodReservationStatusChanged($release->reservation));
+                $reservation->patient->notify(new BloodReservationStatusChanged($reservation));
             } catch (\Throwable $exception) {
                 report($exception);
             }
         }
 
-        if ($release->blood_reservation_id) {
-            return redirect()->route('reservations.show', $release->blood_reservation_id)->with('success', 'Release recorded and stock deducted. The reservation is fulfilled when all requested units have been released.');
+        if ($reservationId) {
+            return redirect()->route('reservations.show', $reservationId)->with('success', $reservation?->status === 'fulfilled'
+                ? 'All requested units have been released across the earliest-expiring matching stock batches.'
+                : 'Release recorded across matching stock batches. The reservation remains open until all requested units are released.');
         }
 
         return redirect()->route('blood-releases.index')->with('success', 'Blood release recorded and inventory updated.');

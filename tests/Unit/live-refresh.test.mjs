@@ -51,7 +51,7 @@ function runPoll({ focused = false } = {}) {
 
 test('a visible data section updates automatically without reloading the page', async () => {
     const poll = runPoll();
-    assert.equal(poll.interval, 15000);
+    assert.equal(poll.interval, 5000);
     await poll.tick();
     assert.equal(poll.replacement(), poll.next);
 });

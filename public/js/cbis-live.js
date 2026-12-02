@@ -1,5 +1,5 @@
 (() => {
-    const intervalMs = 15000;
+    const intervalMs = 5000;
     let loading = false;
 
     const refresh = async () => {

@@ -60,6 +60,25 @@ class DefenseRevisionTest extends TestCase
         $this->patch(route('reservations.review',$r),['status'=>'approved'])->assertSessionHasErrors('status');
         $this->assertSame(2,$r->releases()->count());
     }
+    public function test_manual_reservation_release_accepts_full_quantity_across_batches(): void
+    {
+        $early = $this->stock(1, '2026-11-28');
+        $later = $this->stock(4, '2026-12-05');
+        $reservation = $this->requestBlood(3);
+        $reservation->update(['status' => 'approved']);
+
+        $this->actingAs($this->bbs)->post(route('blood-releases.store'), [
+            'blood_reservation_id' => $reservation->id,
+            'units_released' => 3,
+            'released_at' => now()->toDateTimeString(),
+        ])->assertRedirect(route('reservations.show', $reservation));
+
+        $this->assertSame('fulfilled', $reservation->fresh()->status);
+        $this->assertSame(0, $early->fresh()->units_available);
+        $this->assertSame(2, $later->fresh()->units_available);
+        $this->assertSame(3, (int) $reservation->releases()->sum('units_released'));
+        $this->assertSame(2, $reservation->releases()->count());
+    }
     public function test_shortage_or_expiry_does_not_partially_release(): void
     {
         $good=$this->stock(1,'2026-12-05'); $expired=$this->stock(9,'2026-11-20'); $r=$this->requestBlood(2);

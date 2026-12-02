@@ -23,6 +23,22 @@
     <div class="card-body">@can('view detailed donors')<dl class="cbis-record-details mb-0"><div><dt>Mobile number</dt><dd>{{ $donor->contact_number ?: 'Not recorded' }}</dd></div><div><dt>Email</dt><dd>{{ $donor->email ?: $donor->user?->email ?: 'Not recorded' }}</dd></div><div class="cbis-detail-span"><dt>Address</dt><dd>{{ $donor->address ?: 'Not recorded' }}</dd></div></dl>@else<p class="text-muted mb-0">Contact details and private records are restricted to Blood Bank Staff.</p>@endcan</div>
 </section>
 @can('manage donors')
+@php($latestInterview = $donor->interviews()->latest('declared_at')->first())
+@php($unsafeInterviewToday = $donor->interviews()->where('cue_response', 'not_safe')->whereBetween('declared_at', [now('Asia/Manila')->startOfDay()->utc(), now('Asia/Manila')->endOfDay()->utc()])->exists())
+<section class="card mt-3"><div class="card-header cbis-card-title">Donor interview sheet</div><div class="card-body">
+@if($latestInterview)
+<p>Submitted {{ $latestInterview->declared_at->timezone('Asia/Manila')->format('M d, Y g:i A') }} PHT. Review the answers with the donor and complete the on-site examination.</p>
+@if($latestInterview->declared_at->timezone('Asia/Manila')->toDateString() !== now('Asia/Manila')->toDateString())<div class="alert alert-warning">This interview is from an earlier day. Ask the donor to submit a new one before recording today's collection.</div>@endif
+@if($unsafeInterviewToday)<div class="alert alert-danger">The donor marked this unit as not safe for transfusion today. Follow the confidential unit exclusion procedure. Do not collect or release it.</div>@endif
+<details><summary>View interview answers (authorized staff only)</summary>
+<dl class="row mt-3">@foreach($latestInterview->personal_details as $key => $value)<dt class="col-sm-4">{{ str($key)->replace('_',' ')->title() }}</dt><dd class="col-sm-8">{{ $value ?: '—' }}</dd>@endforeach</dl>
+@foreach(\App\Support\DonorInterviewQuestions::QUESTIONS as $number => $question)
+@if(isset($latestInterview->answers[$number]))<p class="mb-2"><strong>{{ $number }}. {{ $question }}</strong><br>{{ ucfirst($latestInterview->answers[$number]['answer']) }}@if($latestInterview->answers[$number]['remark']) — {{ $latestInterview->answers[$number]['remark'] }}@endif</p>@endif
+@endforeach
+@foreach(['last_childbirth_on'=>'Last childbirth','last_menstrual_period_on'=>'Last menstrual period'] as $key=>$label)@if($latestInterview->answers[$key] ?? null)<p>{{ $label }}: {{ $latestInterview->answers[$key] }}</p>@endif @endforeach
+</details>
+@else<p class="mb-0">No donor interview submitted. Ask the donor to complete it in their account before collection.</p>@endif
+</div></section>
 @php($donorMeetsMinimumAge = \App\Support\DonationAgePolicy::isOldEnough($donor->birth_date))
 <section class="card mt-3 cbis-screening-panel">
     <div class="card-body">

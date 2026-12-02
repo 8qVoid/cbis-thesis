@@ -90,6 +90,8 @@ Route::prefix('donor')->group(function () {
     });
 
     Route::middleware(['auth', 'public.verified', 'role:Donor'])->group(function () {
+        Route::get('/interview', [\App\Http\Controllers\DonorInterviewController::class, 'create'])->name('donor.interview.create');
+        Route::post('/interview', [\App\Http\Controllers\DonorInterviewController::class, 'store'])->middleware('throttle:6,1')->name('donor.interview.store');
         Route::get('/portal/profile', fn () => redirect()->route('account.dashboard'))->name('donor.portal.profile');
         Route::put('/portal/profile', fn () => redirect()->route('account.dashboard'))->name('donor.portal.profile.update');
         Route::get('/history', DonorDonationHistoryController::class)->name('donor.history');

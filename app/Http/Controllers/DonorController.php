@@ -37,6 +37,13 @@ class DonorController extends Controller
             return back()->withInput()->withErrors(['status' => DonationAgePolicy::message()]);
         }
 
+        $todayStart = now('Asia/Manila')->startOfDay()->utc();
+        $todayEnd = now('Asia/Manila')->endOfDay()->utc();
+        if ($data['status'] === 'eligible' && $donor->interviews()->where('cue_response', 'not_safe')
+            ->whereBetween('declared_at', [$todayStart, $todayEnd])->exists()) {
+            return back()->withInput()->withErrors(['status' => 'The donor marked their blood as not safe today. Follow the confidential unit exclusion procedure.']);
+        }
+
         $screening = DB::transaction(function () use ($donor, $data, $request) {
             $screening = $donor->screenings()->create([...collect($data)->except('screening_confirmed')->all(), 'reviewed_by' => $request->user()->id]);
             $donor->update(['is_eligible' => $data['status'] === 'eligible']);

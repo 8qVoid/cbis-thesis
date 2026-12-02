@@ -5,23 +5,27 @@
 <div class="row g-3">
 @if($reservation)
 <input type="hidden" name="blood_reservation_id" value="{{ $reservation->id }}">
-<div class="col-12"><div class="alert alert-info">Releasing for {{ $reservation->reference }} — {{ $reservation->patient->name }}. Remaining: {{ $reservation->units_requested - $reservation->releases()->sum('units_released') }} unit(s). Saving deducts stock and completes the reservation once all units are released.</div></div>
+<div class="col-12"><div class="alert alert-info">Releasing for {{ $reservation->reference }} — {{ $reservation->patient->name }}. Remaining: {{ $reservation->units_requested - $reservation->releases()->sum('units_released') }} unit(s). The system will use matching stock batches in earliest-expiry order and complete the reservation when all units are released.</div></div>
 @else
 <div class="col-12"><p class="text-muted">For an online request, open its approved reservation and choose <strong>Record Blood Release</strong>. This form records a separate release and cannot use stock committed to other reservations.</p></div>
 @endif
 @if($inventory->isEmpty())
 <div class="col-12"><div class="alert alert-warning mb-0">No active inventory units are available for release.</div></div>
 @else
+@if($reservation)
+<div class="col-md-6"><label class="form-label" for="reservation-units-release">Units Released</label><input type="number" name="units_released" id="reservation-units-release" min="1" max="{{ $reservation->units_requested - $reservation->releases()->sum('units_released') }}" value="{{ $reservation->units_requested - $reservation->releases()->sum('units_released') }}" class="form-control" required><small class="text-muted">Up to the remaining request amount. Matching bags will be taken across stock batches in earliest-expiry order.</small></div>
+@else
 <div class="col-md-6"><label class="form-label" for="releaseInventorySearch">Find stock</label><div class="cbis-stock-search-wrap"><input type="search" id="releaseInventorySearch" class="form-control" placeholder="Search blood type or component" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="releaseStockSuggestions"><div id="releaseStockSuggestions" class="cbis-stock-suggestions" role="listbox" hidden></div></div><small class="d-block text-muted mt-2 mb-2">Sorted by earliest expiry date and time (first to expire, first out).</small><label class="form-label" for="releaseInventorySelect">Available stock batch</label><select name="blood_inventory_id" id="releaseInventorySelect" class="form-select">@foreach($inventory as $item)<option value="{{ $item->id }}" data-units="{{ $item->units_available }}" data-search="{{ strtolower($item->blood_type.' '.$item->component_label) }}">{{ $item->blood_type }} · {{ $item->component_label }} · {{ $item->units_available }} units · expires {{ $item->expiresAt()?->format('M j, Y g:i A') }} PHT @if(auth('web')->user()?->isCentralAdmin()) - {{ $item->facility->name ?? 'No facility' }} @endif</option>@endforeach</select></div>
-<div class="col-md-3"><label class="form-label">Units Released</label><input type="number" name="units_released" id="releaseUnitsInput" min="1" max="{{ min($inventory->first()?->units_available ?? 1, $reservation ? $reservation->units_requested - $reservation->releases()->sum('units_released') : 100000) }}" value="{{ min($inventory->first()?->units_available ?? 1, $reservation ? $reservation->units_requested - $reservation->releases()->sum('units_released') : 1) }}" class="form-control" required><small class="text-muted" id="releaseUnitsHelp">Available in selected batch: {{ $inventory->first()?->units_available }} unit(s)</small></div>
+<div class="col-md-3"><label class="form-label">Units Released</label><input type="number" name="units_released" id="releaseUnitsInput" min="1" max="{{ $inventory->first()?->units_available ?? 1 }}" value="1" class="form-control" required><small class="text-muted" id="releaseUnitsHelp">Available in selected batch: {{ $inventory->first()?->units_available }} unit(s)</small></div>
+@endif
 <div class="col-md-3"><label class="form-label">Released At</label><input type="datetime-local" name="released_at" value="{{ now('Asia/Manila')->format('Y-m-d\TH:i') }}" class="form-control" required></div>
 <div class="col-md-6"><label class="form-label">Patient Name</label><input name="patient_name" value="{{ $reservation?->patient?->name }}" class="form-control" @disabled($reservation)>@if($reservation)<input type="hidden" name="patient_name" value="{{ $reservation->patient->name }}"><small class="text-muted">Filled from the approved reservation.</small>@endif</div>
 <div class="col-md-6"><label class="form-label">Requesting department / unit</label><input name="requesting_unit" class="form-control"><small class="text-muted">Name of the receiving department, not the number of blood bags.</small></div>
-<div class="col-12"><small class="text-muted">Each release uses one stock batch. To fulfill a request using bags from several batches, record another release for each batch.</small></div>
+@unless($reservation)<div class="col-12"><small class="text-muted">A manual release uses one stock batch per entry. To record a reservation, open it and use its release action.</small></div>@endunless
 <div class="col-12 cbis-form-actions"><a href="{{ route('blood-releases.index') }}" class="btn btn-outline-secondary">Cancel</a><button class="btn btn-danger">Record release</button></div>
 @endif
 </div></form>
-@if($inventory->isNotEmpty())
+@if($inventory->isNotEmpty() && ! $reservation)
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         const inventorySelect = document.getElementById('releaseInventorySelect');

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BloodInventory;
 use App\Models\BloodReservation;
 use App\Models\DonationSchedule;
+use App\Models\DonorInterview;
 use App\Models\EventRegistration;
 use App\Models\Facility;
 use App\Models\User;
@@ -27,6 +28,10 @@ class ShowcaseSeederTest extends TestCase
         $this->artisan('showcase:populate')->assertExitCode(0);
 
         $this->assertSame(100, User::where('is_showcase', true)->where('email', 'like', '%@gmail.com')->count());
+        $this->assertSame(100, DB::table('donors')->whereIn('user_id', User::where('is_showcase', true)->select('id'))->count());
+        $this->assertSame(0, DB::table('patient_profiles')->whereIn('user_id', User::where('is_showcase', true)->select('id'))->count());
+        $this->assertSame(100, DonorInterview::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->count());
+        $this->assertSame(12, DB::table('donation_appointments')->count());
         $this->assertSame(42, BloodInventory::whereNotNull('showcase_key')->count());
         $expiredByTime = BloodInventory::where('showcase_key', 'SC-TIME-EXPIRED')->firstOrFail();
         $availableByTime = BloodInventory::where('showcase_key', 'SC-TIME-AVAILABLE')->firstOrFail();
@@ -38,8 +43,8 @@ class ShowcaseSeederTest extends TestCase
         $lowStockNotification = DB::table('notifications')->where('type', LowStockAlert::class)->first();
         $this->assertNotNull($lowStockNotification);
         $this->assertNotEmpty(json_decode($lowStockNotification->data, true)['expiration_time'] ?? null);
-        $this->assertSame(32, BloodReservation::where('reference', 'like', 'SC-REQ-%')->count());
-        $this->assertSame(64, DB::table('blood_reservation_documents')->count());
+        $this->assertSame(100, BloodReservation::where('reference', 'like', 'SC-REQ-%')->count());
+        $this->assertSame(200, DB::table('blood_reservation_documents')->count());
         $firstRequest = BloodReservation::where('reference', 'SC-REQ-001')->firstOrFail();
         foreach ($firstRequest->documents as $document) {
             $this->assertTrue(Storage::disk('local')->exists($document->path));
@@ -60,7 +65,7 @@ class ShowcaseSeederTest extends TestCase
 
         $counts = [
             User::count(), BloodInventory::count(), BloodReservation::count(),
-            DonationSchedule::count(), DB::table('notifications')->count(), DB::table('blood_reservation_documents')->count(),
+            DonationSchedule::count(), DB::table('notifications')->count(), DB::table('blood_reservation_documents')->count(), DB::table('donation_appointments')->count(),
         ];
         $oldBranch = Facility::create([
             'code' => 'SC-MANAPLA', 'name' => 'Manapla Community Branch', 'type' => 'blood_bank',
@@ -79,7 +84,7 @@ class ShowcaseSeederTest extends TestCase
         $this->assertNotNull(User::where('email', 'maria.santos.001@gmail.com')->first());
         $this->assertSame($counts, [
             User::count(), BloodInventory::count(), BloodReservation::count(),
-            DonationSchedule::count(), DB::table('notifications')->count(), DB::table('blood_reservation_documents')->count(),
+            DonationSchedule::count(), DB::table('notifications')->count(), DB::table('blood_reservation_documents')->count(), DB::table('donation_appointments')->count(),
         ]);
         Mail::assertNothingSent();
     }

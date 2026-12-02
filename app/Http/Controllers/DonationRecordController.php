@@ -44,6 +44,7 @@ class DonationRecordController extends Controller
         $data['recorded_by'] = auth()->id();
         $record = DB::transaction(function () use ($data, $request) {
             \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at']);
+            \App\Support\DonorInterviewGate::validate((int) $data['donor_id'], $data['donated_at']);
             $record = DonationRecord::create($data);
             \App\Support\DonationConfirmation::sendAfterCommit($record);
             \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')
