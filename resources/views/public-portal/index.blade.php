@@ -71,7 +71,13 @@
                         <div><dt>Time</dt><dd>{{ $schedule->time_range_label }}</dd></div>
                         <div><dt>Venue</dt><dd>{{ $schedule->venue ?: ($schedule->facility?->name ?? 'To be announced') }}</dd></div>
                     </dl>
-                    <a href="{{ route('donor.events.join', $schedule) }}" class="btn btn-outline-danger btn-sm">View activity</a>
+                    @php($registrationBlockedByInterval = $nextDonationDate && $schedule->event_date && $schedule->event_date->lt($nextDonationDate->copy()->startOfDay()))
+                    @if($registrationBlockedByInterval)
+                        <p class="small text-muted mb-2">Registration opens on or after {{ $nextDonationDate->format('M d, Y') }}.</p>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" disabled aria-disabled="true">Not eligible yet</button>
+                    @else
+                        <a href="{{ route('donor.events.join', $schedule) }}" class="btn btn-outline-danger btn-sm">View activity</a>
+                    @endif
                 </article>
             </div>
             @endforeach

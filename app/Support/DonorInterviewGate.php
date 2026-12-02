@@ -14,7 +14,6 @@ class DonorInterviewGate
         if (! $donor->user_id) return; // Walk-in donors complete the paper interview on site.
 
         $donation = Carbon::parse($donatedAt, 'Asia/Manila');
-        if ($donation->toDateString() < '2026-12-02') return; // Older records predate this requirement.
         $dayStart = $donation->copy()->startOfDay()->utc();
         $dayEnd = $donation->copy()->endOfDay()->utc();
         if ($donor->interviews()->where('cue_response', 'not_safe')->whereBetween('declared_at', [$dayStart, $dayEnd])->exists()) {

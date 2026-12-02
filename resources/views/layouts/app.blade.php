@@ -93,6 +93,9 @@
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 @if($webAuthenticated)
                     <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('account.dashboard', 'dashboard')]) @if(request()->routeIs('account.dashboard', 'dashboard')) aria-current="page" @endif href="{{ $webUser?->hasAnyRole(['Donor','Patient']) ? route('account.dashboard') : route('dashboard') }}">Home</a></li>
+                    @if($webUser?->hasAnyRole(['Donor','Patient']))
+                        <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('account.status')]) @if(request()->routeIs('account.status')) aria-current="page" @endif href="{{ route('account.status') }}">My Status</a></li>
+                    @endif
                     @if($webUser?->hasPatientAccess())<li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('reservations.*')]) @if(request()->routeIs('reservations.*')) aria-current="page" @endif href="{{ route('reservations.index') }}">Blood Requests</a></li>@endif
                     @if($webUser?->hasDonorAccess())
                         <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('public.map')]) @if(request()->routeIs('public.map')) aria-current="page" @endif href="{{ route('public.map') }}">Events & Map</a></li>

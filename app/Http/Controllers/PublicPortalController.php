@@ -9,6 +9,8 @@ use App\Models\BloodInventory;
 use App\Models\DonationSchedule;
 use App\Models\EventRegistration;
 use App\Models\Facility;
+use App\Support\DonationInterval;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -47,7 +49,9 @@ class PublicPortalController extends Controller
 
         $registeredEventIds = $this->registeredEventIdsForDonor($schedules->pluck('id')->all());
 
-        return view('public-portal.index', compact('schedules', 'facilities', 'registeredEventIds'));
+        $nextDonationDate = $this->nextDonationDateForCurrentDonor();
+
+        return view('public-portal.index', compact('schedules', 'facilities', 'registeredEventIds', 'nextDonationDate'));
     }
 
     public function events(FilterPublicEventsRequest $request): View
@@ -82,8 +86,9 @@ class PublicPortalController extends Controller
         $facilities = Facility::query()->where('is_active', true)->orderBy('name')->get();
 
         $registeredEventIds = $this->registeredEventIdsForDonor($events->pluck('id')->all());
+        $nextDonationDate = $this->nextDonationDateForCurrentDonor();
 
-        return view('public-portal.events', compact('events', 'facilities', 'registeredEventIds'));
+        return view('public-portal.events', compact('events', 'facilities', 'registeredEventIds', 'nextDonationDate'));
     }
 
     public function map(FilterPublicEventsRequest $request): View
@@ -113,6 +118,7 @@ class PublicPortalController extends Controller
 
         $facilities = Facility::query()->where('is_active', true)->orderBy('name')->get();
         $registeredEventIds = $this->registeredEventIdsForDonor($events->pluck('id')->all());
+        $nextDonationDate = $this->nextDonationDateForCurrentDonor();
 
         $facilityLocationsQuery = BloodBankLocation::query()
             ->with('facility')
@@ -132,7 +138,7 @@ class PublicPortalController extends Controller
             ->keyBy('facility_id');
 
         $eventMapLocations = $events
-            ->map(function (DonationSchedule $event) use ($facilityLocationById, $registeredEventIds) {
+            ->map(function (DonationSchedule $event) use ($facilityLocationById, $registeredEventIds, $nextDonationDate) {
                 $fallbackLocation = $facilityLocationById->get($event->facility_id);
                 $lat = $event->latitude ?? $fallbackLocation?->latitude;
                 $lng = $event->longitude ?? $fallbackLocation?->longitude;
@@ -159,6 +165,8 @@ class PublicPortalController extends Controller
                     'action_url' => route('donor.events.join', $event),
                     'registration_url' => route('donor.events.index'),
                     'is_registered' => in_array($event->id, $registeredEventIds, true),
+                    'registration_blocked' => $nextDonationDate !== null && $event->event_date?->lt($nextDonationDate->copy()->startOfDay()),
+                    'next_eligible_on' => $nextDonationDate?->toDateString(),
                 ];
             })
             ->filter()
@@ -188,6 +196,7 @@ class PublicPortalController extends Controller
             'events' => $events,
             'facilities' => $facilities,
             'registeredEventIds' => $registeredEventIds,
+            'nextDonationDate' => $nextDonationDate,
         ]);
     }
 
@@ -246,7 +255,7 @@ class PublicPortalController extends Controller
 
     private function registeredEventIdsForDonor(array $eventIds): array
     {
-        $donor = auth('donor')->user();
+        $donor = auth()->user()?->donorProfile ?? auth('donor')->user();
 
         if ($donor === null || $eventIds === []) {
             return [];
@@ -258,5 +267,12 @@ class PublicPortalController extends Controller
             ->whereIn('donation_schedule_id', $eventIds)
             ->pluck('donation_schedule_id')
             ->all();
+    }
+
+    private function nextDonationDateForCurrentDonor(): ?Carbon
+    {
+        $donor = auth()->user()?->donorProfile ?? auth('donor')->user();
+
+        return $donor ? DonationInterval::nextDate($donor->id) : null;
     }
 }

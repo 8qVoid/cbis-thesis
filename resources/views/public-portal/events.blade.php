@@ -5,6 +5,10 @@
     <p class="cbis-page-subtitle">Upcoming donation and bloodletting events visible to the community.</p>
 </div>
 
+@if($nextDonationDate && $nextDonationDate->isFuture())
+    <div class="alert alert-info" role="status"><strong>Next eligible donation: {{ $nextDonationDate->format('M d, Y') }}.</strong> Events before this date are unavailable for registration. Staff still confirm eligibility at screening.</div>
+@endif
+
 <form method="GET" class="card card-body mb-3 cbis-filter-card" data-auto-filter="true">
     <div class="row g-2">
         <div class="col-md-3">
@@ -60,11 +64,15 @@
                             <td>{{ $event->contact_person ?? '-' }} / {{ $event->contact_number ?? '-' }}</td>
                             <td>{{ ucfirst($event->status) }}</td>
                             <td>
+                                @php($registrationBlockedByInterval = $nextDonationDate && $event->event_date && $event->event_date->lt($nextDonationDate->copy()->startOfDay()))
                                 @if(in_array($event->id, $registeredEventIds ?? [], true))
                                     <div class="d-flex flex-wrap align-items-center gap-2">
                                         <span class="badge text-bg-success">Already Registered</span>
                                         <a href="{{ route('donor.events.index') }}" class="btn btn-sm btn-outline-secondary">Show registration</a>
                                     </div>
+                                @elseif($registrationBlockedByInterval)
+                                    <span class="d-block small text-muted mb-1">Available on or after {{ $nextDonationDate->format('M d, Y') }}.</span>
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled aria-disabled="true">Not eligible yet</button>
                                 @else
                                     <a href="{{ route('donor.events.join', $event) }}" class="btn btn-sm btn-outline-danger">Register for this Event</a>
                                 @endif

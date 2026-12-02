@@ -8,10 +8,17 @@ use Illuminate\Validation\ValidationException;
 
 class DonationInterval
 {
-    public static function nextDate(int $donorId): ?Carbon
+    public static function nextDate(int $donorId, ?int $ignoreDonationId = null): ?Carbon
     {
-        $last = DonationRecord::withTrashed()->where('donor_id', $donorId)->max('donated_at');
-        return $last ? Carbon::parse($last, 'UTC')->timezone('Asia/Manila')->startOfDay()->addMonthsNoOverflow(3) : null;
+        $last = DonationRecord::withTrashed()->where('donor_id', $donorId)
+            ->when($ignoreDonationId, fn ($query) => $query->where('id', '!=', $ignoreDonationId))
+            ->max('donated_at');
+        $minimum = $last ? Carbon::parse($last, 'UTC')->timezone('Asia/Manila')->startOfDay()->addMonthsNoOverflow(3) : null;
+        $returnDate = Donor::find($donorId)?->screenings()->whereNotNull('next_eligible_on')->max('next_eligible_on');
+        $reviewDate = $returnDate ? Carbon::parse($returnDate, 'Asia/Manila')->startOfDay() : null;
+        if (! $minimum) return $reviewDate;
+        if (! $reviewDate) return $minimum;
+        return $minimum->greaterThan($reviewDate) ? $minimum : $reviewDate;
     }
 
     public static function validate(int $donorId, string $date, ?int $ignoreId = null): void
@@ -21,6 +28,10 @@ class DonationInterval
         $candidate = Carbon::parse($date, config('app.timezone'))->timezone('Asia/Manila')->startOfDay();
         if ($candidate->gt(now('Asia/Manila')->startOfDay())) {
             throw ValidationException::withMessages(['donated_at' => 'Record an actual donation date, not a future appointment.']);
+        }
+        $next = self::nextDate($donorId, $ignoreId);
+        if ($next && $candidate->lt($next->copy()->startOfDay())) {
+            throw ValidationException::withMessages(['donated_at' => 'The donor’s recorded earliest return date is '.$next->format('M d, Y').'. Follow the screening decision and donation interval.']);
         }
         $records = DonationRecord::withTrashed()->where('donor_id', $donorId)
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->get(['donated_at']);

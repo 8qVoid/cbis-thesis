@@ -17,6 +17,7 @@ class DonorScreeningUpdated extends Notification
     public function toArray(object $notifiable): array
     {
         return ['title' => 'Donation screening updated', 'status' => $this->screening->status,
-            'donor_message' => $this->screening->donor_message, 'review_on' => $this->screening->review_on?->toDateString()];
+            'donor_message' => $this->screening->donor_message, 'review_on' => $this->screening->review_on?->toDateString(),
+            'next_eligible_on' => $this->screening->next_eligible_on?->toDateString()];
     }
 }

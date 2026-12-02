@@ -45,6 +45,7 @@ class DonationRecordController extends Controller
         $record = DB::transaction(function () use ($data, $request) {
             \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at']);
             \App\Support\DonorInterviewGate::validate((int) $data['donor_id'], $data['donated_at']);
+            \App\Support\DonorScreeningGate::validate((int) $data['donor_id'], $data['donated_at']);
             $record = DonationRecord::create($data);
             \App\Support\DonationConfirmation::sendAfterCommit($record);
             \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')
@@ -99,6 +100,8 @@ class DonationRecordController extends Controller
             }
             if ($record->donor_id != $data['donor_id'] || $record->donated_at->ne(\Illuminate\Support\Carbon::parse($data['donated_at']))) {
                 \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at'], $record->id);
+                \App\Support\DonorInterviewGate::validate((int) $data['donor_id'], $data['donated_at']);
+                \App\Support\DonorScreeningGate::validate((int) $data['donor_id'], $data['donated_at']);
             }
             $record->update($data);
             event(new DonationRecorded($record->fresh()));

@@ -1,5 +1,18 @@
 # Render demo data
 
+## Local showcase data
+
+The additive `showcase:populate` command prepares the local walkthrough records. It creates or reuses 100 fictional donor accounts with interview sheets and screening histories, stock across all blood types and components, requests with related documents and releases, public and past events, registrations, and database notifications. The current sample includes physical examination values, staff-set return dates, scheduled donation visits, missed appointments, and cancelled appointments so the donor and BBS screens can demonstrate those states.
+
+Run it from a local clone after pulling the changes and applying migrations:
+
+```sh
+php artisan migrate
+php artisan showcase:populate
+```
+
+This command is restricted to local and test environments. It does not run `migrate:fresh` or reset the database. Back up local work before adding sample records, and do not run it on a production database.
+
 The optional `demo:populate` command creates connected demonstration records in the normal application tables. Accounts, donor profiles, screenings, event registrations, donations, inventory, requests, releases, and database notifications can be viewed through the existing pages.
 
 People and activities are fictional. Activity titles use `[DEMO]`, descriptions identify test data, and account emails use the reserved `example.test` domain. Demo account passwords are random and are not published. The scenario does not send emails to these accounts.

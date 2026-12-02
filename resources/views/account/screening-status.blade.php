@@ -22,6 +22,7 @@
         <small class="text-muted">Recorded {{ $screening->created_at->format('M d, Y') }}</small>
         @if($screening->donor_message)<p class="mb-1">{{ $screening->donor_message }}</p>@endif
         @if($screening->review_on)<small>Review date: {{ $screening->review_on->format('M d, Y') }}. This date does not automatically clear you to donate.</small>@endif
+        @if($screening->next_eligible_on)<p class="mb-0 mt-1"><strong>Earliest return date set by staff:</strong> {{ $screening->next_eligible_on->format('M d, Y') }}. Staff must screen you again before a donation.</p>@endif
     @endif
     <details class="cbis-help mt-2"><summary>What does my screening status mean?</summary>
         <dl class="mt-2 mb-0">

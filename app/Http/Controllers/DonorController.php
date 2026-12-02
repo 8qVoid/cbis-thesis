@@ -31,6 +31,23 @@ class DonorController extends Controller
             'screening_confirmed' => ['accepted'],
             'donor_message' => ['required_if:status,deferred', 'nullable', 'string', 'max:1000'],
             'review_on' => ['nullable', 'date', 'after_or_equal:today'],
+            'next_eligible_on' => ['required_if:status,deferred', 'nullable', 'date', 'after_or_equal:today'],
+            'physical_exam' => ['nullable', 'array'],
+            'physical_exam.weight_kg' => ['required_if:status,eligible', 'nullable', 'numeric', 'min:20', 'max:350'],
+            'physical_exam.specific_gravity' => ['nullable', 'numeric', 'min:1', 'max:2'],
+            'physical_exam.hemoglobin' => ['required_if:status,eligible', 'nullable', 'numeric', 'min:1', 'max:30'],
+            'physical_exam.hematocrit' => ['nullable', 'numeric', 'min:1', 'max:100'],
+            'physical_exam.rbc' => ['nullable', 'string', 'max:40'],
+            'physical_exam.wbc' => ['nullable', 'string', 'max:40'],
+            'physical_exam.platelet_count' => ['nullable', 'string', 'max:40'],
+            'physical_exam.blood_type' => ['nullable', 'in:'.implode(',', BloodInventory::BLOOD_TYPES)],
+            'physical_exam.blood_pressure' => ['required_if:status,eligible', 'nullable', 'string', 'max:30'],
+            'physical_exam.pulse_rate' => ['required_if:status,eligible', 'nullable', 'integer', 'min:20', 'max:250'],
+            'physical_exam.body_temperature_c' => ['required_if:status,eligible', 'nullable', 'numeric', 'min:30', 'max:45'],
+            'physical_exam.general_appearance' => ['nullable', 'string', 'max:500'],
+            'physical_exam.skin' => ['nullable', 'string', 'max:500'],
+            'physical_exam.heent' => ['nullable', 'string', 'max:500'],
+            'physical_exam.heart_and_lungs' => ['nullable', 'string', 'max:500'],
         ]);
 
         if ($data['status'] === 'eligible' && ! DonationAgePolicy::isOldEnough($donor->birth_date)) {
@@ -45,6 +62,7 @@ class DonorController extends Controller
         }
 
         $screening = DB::transaction(function () use ($donor, $data, $request) {
+            $data['physical_exam'] = array_filter($data['physical_exam'] ?? [], fn ($value) => $value !== null && $value !== '');
             $screening = $donor->screenings()->create([...collect($data)->except('screening_confirmed')->all(), 'reviewed_by' => $request->user()->id]);
             $donor->update(['is_eligible' => $data['status'] === 'eligible']);
             $this->logAudit('donor.screening_recorded', $screening, ['status' => $data['status']], $request);

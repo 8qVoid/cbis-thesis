@@ -69,4 +69,23 @@ class DonationAppointmentController extends Controller
         catch (\Throwable $e) { report($e); }
         return back()->with('success', 'Appointment cancelled.');
     }
+
+    public function markNoShow(Request $request, DonationAppointment $appointment)
+    {
+        $user = $request->user();
+        abort_unless($user->isBloodBankStaff() && $user->can('manage donors')
+            && $user->facility_id === $appointment->facility_id && MainChapter::contains($user->facility_id), 403);
+        abort_unless($appointment->scheduled_at->lte(now()), 409, 'A future appointment cannot be marked as a no-show.');
+        $changed = DonationAppointment::whereKey($appointment->id)->where('status', 'scheduled')
+            ->where('scheduled_at', '<=', now())->update(['status' => 'no_show']);
+        abort_unless($changed, 409, 'This appointment is already closed.');
+        $this->logAudit('donation_appointment.no_show', $appointment, [], $request);
+        try {
+            $appointment->donor->user?->notify(new DonorUpdate(
+                'Donation appointment marked as missed',
+                'Your appointment on '.$appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y g:i A').' PHT was marked as missed. Contact the branch to arrange another visit. No donation was recorded.'
+            ));
+        } catch (\Throwable $e) { report($e); }
+        return back()->with('success', 'Appointment marked as no-show. No donation or inventory was recorded.');
+    }
 }

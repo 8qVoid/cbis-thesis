@@ -1,17 +1,22 @@
 @if(auth()->user()->isBloodBankStaff() && auth()->user()->can('manage donors'))
 @php($nextDonationDate = \App\Support\DonationInterval::nextDate($donor->id))
 <section class="card card-body mt-3">
-<h2 class="h5">Schedule donation appointment</h2>
-<p>Earliest next whole-blood donation: <strong>{{ $nextDonationDate?->format('M d, Y') ?? 'No prior donation recorded' }}</strong>. Staff screening is still required.</p>
-@foreach(\App\Models\DonationAppointment::with('facility')->where('donor_id', $donor->id)->where('status', 'scheduled')->get() as $appointment)
-<p>Scheduled: {{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y g:i A') }} PHT - {{ $appointment->facility->name }}</p>
+<h2 class="h5">Physical screening and donation visit</h2>
+<p>Earliest return date: <strong>{{ $nextDonationDate?->format('M d, Y') ?? 'No prior donation or staff-set return date' }}</strong>. This is a scheduling guide, not medical clearance; staff must assess the donor at the visit.</p>
+@foreach(\App\Models\DonationAppointment::with('facility')->where('donor_id', $donor->id)->latest('scheduled_at')->limit(5)->get() as $appointment)
+<p><strong>{{ str($appointment->status)->replace('_',' ')->title() }}</strong> — {{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y g:i A') }} PHT - {{ $appointment->facility->name }}</p>
 @if($appointment->facility_id === auth()->user()->facility_id)
+@if($appointment->status === 'scheduled' && $appointment->scheduled_at->lte(now()))
+<form method="POST" action="{{ route('donor-appointments.no-show', $appointment) }}" class="js-confirm-action mb-2" data-confirm-message="Mark this past appointment as a no-show? This will not record a donation or change inventory.">@csrf @method('PATCH')<button class="btn btn-outline-warning">Mark no-show</button></form>
+@endif
+@if($appointment->status === 'scheduled')
 <form method="POST" action="{{ route('donor-appointments.cancel', $appointment) }}" class="js-confirm-action mb-3" data-confirm-message="Cancel this donor appointment?">@csrf @method('DELETE')<button class="btn btn-outline-danger">Cancel appointment</button></form>
+@endif
 @endif
 @endforeach
 <form method="POST" action="{{ route('donor-appointments.store', $donor) }}" class="js-confirm-action" data-confirm-title="Schedule donor visit?" data-confirm-message="This replaces any active appointment and notifies the donor." data-confirm-button="Schedule appointment">
 @csrf
-<label for="appointment-date" class="form-label">Appointment date and time (Philippine time)</label>
+<label for="appointment-date" class="form-label">Physical screening appointment date and time (Philippine time)</label>
 <input id="appointment-date" type="datetime-local" name="scheduled_at" value="{{ old('scheduled_at') }}" class="form-control mb-2" required>
 @error('scheduled_at')<p class="text-danger">{{ $message }}</p>@enderror
 <label for="appointment-notes" class="form-label">Instructions (optional)</label>

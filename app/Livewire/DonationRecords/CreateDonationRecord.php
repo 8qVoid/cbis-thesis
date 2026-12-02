@@ -176,6 +176,7 @@ class CreateDonationRecord extends Component
         $record = DB::transaction(function () use ($data) {
             \App\Support\DonationInterval::validate((int) $data['donor_id'], $data['donated_at']);
             \App\Support\DonorInterviewGate::validate((int) $data['donor_id'], $data['donated_at']);
+            \App\Support\DonorScreeningGate::validate((int) $data['donor_id'], $data['donated_at']);
             $record = DonationRecord::create($data);
             \App\Support\DonationConfirmation::sendAfterCommit($record);
             \App\Models\DonationAppointment::where('donor_id', $record->donor_id)->where('status', 'scheduled')

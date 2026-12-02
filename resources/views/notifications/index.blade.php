@@ -105,7 +105,7 @@
                                     <div class="text-muted small">{{ $data['requester_name'] ?? 'Request' }} · {{ str($data['status'] ?? 'updated')->headline() }}{{ !empty($data['review_notes']) ? ' · '.$data['review_notes'] : '' }}</div>
                                 @elseif($notification->type === \App\Notifications\DonorScreeningUpdated::class)
                                     <div>Screening: {{ str($data['status'] ?? 'awaiting')->headline() }}</div>
-                                    <div>{{ $data['donor_message'] ?? '' }}</div>
+                                    <div>{{ $data['donor_message'] ?? '' }}{{ !empty($data['next_eligible_on']) ? ' · Earliest return date: '.$data['next_eligible_on'] : '' }}</div>
                                     <a href="{{ route('account.dashboard', ['view' => 'donor']) }}">View screening status</a>
                                 @elseif($notification->type === \App\Notifications\DonorUpdate::class)
                                     <div>{{ $data['message'] ?? '' }}</div>

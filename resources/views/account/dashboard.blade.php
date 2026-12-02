@@ -9,11 +9,11 @@
     @include('account.screening-status')
     @if($donor)
     <section class="card card-body mb-3">
-      <h2 class="h5">Your donation appointment</h2>
-      @forelse(\App\Models\DonationAppointment::with('facility')->where('donor_id', $donor->id)->where('status', 'scheduled')->orderBy('scheduled_at')->get() as $appointment)
-        <p><strong>{{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y g:i A') }} PHT</strong><br>{{ $appointment->facility->name }}<br>{{ $appointment->notes }}</p>
-        <small>Staff assigned this schedule. Contact the branch to change it. Screening is required.</small>
-      @empty<p class="mb-0">No appointment scheduled. Contact Blood Bank Staff to arrange your next visit.</p>@endforelse
+      <h2 class="h5">Physical screening and donation appointments</h2>
+      @forelse(\App\Models\DonationAppointment::with('facility')->where('donor_id', $donor->id)->latest('scheduled_at')->limit(3)->get() as $appointment)
+        <p><span class="cbis-inline-status {{ $appointment->status === 'scheduled' ? 'cbis-tone-warning' : ($appointment->status === 'completed' ? 'cbis-tone-success' : 'cbis-tone-danger') }}">{{ str($appointment->status)->replace('_',' ')->title() }}</span><br><strong>{{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y g:i A') }} PHT</strong><br>{{ $appointment->facility->name }}<br>{{ $appointment->notes }}</p>
+        @if($appointment->status === 'scheduled')<small>Staff assigned this physical screening visit. Contact the branch to change it. Screening is required and the appointment does not guarantee donation eligibility.</small>@elseif($appointment->status === 'no_show')<small>Contact the branch if you want to arrange a new appointment.</small>@endif
+      @empty<p class="mb-0">No appointment recorded. Contact Blood Bank Staff to arrange your next visit.</p>@endforelse
     </section>
     @endif
     @if($donor)

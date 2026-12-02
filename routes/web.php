@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\AccountProfileController;
+use App\Http\Controllers\AccountStatusController;
 use App\Http\Controllers\Auth\DonorAuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
@@ -60,7 +61,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('public.verified')->group(function () {
         Route::post('/donors/{donor}/appointment', [\App\Http\Controllers\DonationAppointmentController::class, 'store'])->name('donor-appointments.store');
         Route::delete('/donation-appointments/{appointment}', [\App\Http\Controllers\DonationAppointmentController::class, 'cancel'])->name('donor-appointments.cancel');
+        Route::patch('/donation-appointments/{appointment}/no-show', [\App\Http\Controllers\DonationAppointmentController::class, 'markNoShow'])->name('donor-appointments.no-show');
         Route::get('/account', AccountDashboardController::class)->name('account.dashboard');
+        Route::get('/account/status', AccountStatusController::class)->name('account.status');
         Route::middleware('role:Blood Bank Staff')->group(function () {
             Route::get('/staff/profile', [StaffProfileController::class, 'edit'])->name('staff-profile.edit');
             Route::put('/staff/profile', [StaffProfileController::class, 'update'])->name('staff-profile.update');

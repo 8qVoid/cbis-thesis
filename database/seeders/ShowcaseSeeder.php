@@ -67,6 +67,11 @@ class ShowcaseSeeder extends Seeder
             ['Synthetic users', User::where('is_showcase', true)->where('email', 'like', '%@gmail.com')->count()],
             ['Donations', DonationRecord::where('donation_no', 'like', 'SC-DON-%')->count()],
             ['Donor interview sheets', DonorInterview::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->count()],
+            ['Physical screening records', DonorScreening::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->whereNotNull('physical_exam')->count()],
+            ['Staff-set donor return dates', DonorScreening::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->whereNotNull('next_eligible_on')->count()],
+            ['Scheduled donation appointments', DonationAppointment::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->where('status', 'scheduled')->count()],
+            ['Missed donation appointments', DonationAppointment::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->where('status', 'no_show')->count()],
+            ['Cancelled donation appointments', DonationAppointment::whereHas('donor.user', fn ($query) => $query->where('is_showcase', true))->where('status', 'cancelled')->count()],
             ['Manual stock batches', BloodInventory::whereNotNull('showcase_key')->count()],
             ['Requests', BloodReservation::where('reference', 'like', 'SC-REQ-%')->count()],
             ['Request releases', BloodRelease::whereHas('reservation', fn ($query) => $query->where('reference', 'like', 'SC-REQ-%'))->count()],
@@ -161,10 +166,20 @@ class ShowcaseSeeder extends Seeder
                 if (! $donor->trashed()) {
                     if ($number % 11 !== 0) {
                         $eligible = $number % 9 !== 0;
-                        DonorScreening::firstOrCreate(['donor_id' => $donor->id, 'donor_message' => 'Routine eligibility screening completed.'], [
+                        $screening = DonorScreening::firstOrCreate(['donor_id' => $donor->id, 'donor_message' => 'Routine eligibility screening completed.'], [
                             'reviewed_by' => $bbs->id, 'status' => $eligible ? 'eligible' : 'deferred',
                             'review_on' => $eligible ? null : today('Asia/Manila')->addDays(30),
+                            'next_eligible_on' => ! $eligible && $number % 3 === 0 ? today('Asia/Manila')->addDays($number % 6 === 0 ? 120 : 90) : null,
+                            'physical_exam' => $this->samplePhysicalExam($donor, $number),
                         ]);
+                        // Fill newly added sample fields on older showcase rows without
+                        // overwriting an existing staff-entered exam or return date.
+                        $screening->forceFill(array_filter([
+                            'physical_exam' => $screening->physical_exam ?: $this->samplePhysicalExam($donor, $number),
+                            'next_eligible_on' => $screening->next_eligible_on ?: (! $eligible && $number % 3 === 0
+                                ? today('Asia/Manila')->addDays($number % 6 === 0 ? 120 : 90)->toDateString()
+                                : null),
+                        ], fn ($value) => $value !== null))->save();
                     }
                     $donors[] = $donor;
                 }
@@ -342,7 +357,7 @@ class ShowcaseSeeder extends Seeder
 
     private function appointments(array $donors, Facility $main, User $bbs): void
     {
-        foreach (array_slice($donors, 70, 12) as $index => $donor) {
+        foreach (array_slice($donors, 70, 9) as $index => $donor) {
             $scheduledAt = now('Asia/Manila')->addDays(8 + $index)->setTime(9 + $index % 5, 0);
             $appointment = DonationAppointment::updateOrCreate(
                 ['donor_id' => $donor->id],
@@ -355,6 +370,55 @@ class ShowcaseSeeder extends Seeder
                 'message' => 'Your donation visit is scheduled for '.$scheduledAt->timezone('Asia/Manila')->format('M d, Y g:i A').' Philippine time.',
             ]);
         }
+
+        foreach (array_slice($donors, 79, 5) as $index => $donor) {
+            $scheduledAt = now('Asia/Manila')->subDays(2 + $index)->setTime(9 + $index % 5, 0);
+            $appointment = DonationAppointment::updateOrCreate(
+                ['donor_id' => $donor->id],
+                ['facility_id' => $main->id, 'scheduled_by' => $bbs->id,
+                    'scheduled_at' => $scheduledAt->copy()->timezone('UTC'),
+                    'status' => 'no_show', 'notes' => 'Showcase appointment marked as missed.']
+            );
+            $this->notify($donor->user, 'appointment-no-show-'.$appointment->id, DonorUpdate::class, [
+                'title' => 'Donation appointment missed',
+                'message' => 'Your appointment on '.$scheduledAt->format('M d, Y g:i A').' Philippine time was marked as missed. Contact the branch to arrange another visit. No donation was recorded.',
+            ], true);
+        }
+
+        foreach (array_slice($donors, 84, 5) as $index => $donor) {
+            $scheduledAt = now('Asia/Manila')->addDays(15 + $index)->setTime(10 + $index % 4, 0);
+            $appointment = DonationAppointment::updateOrCreate(
+                ['donor_id' => $donor->id, 'notes' => 'Showcase appointment cancelled by staff.'],
+                ['facility_id' => $main->id, 'scheduled_by' => $bbs->id,
+                    'scheduled_at' => $scheduledAt->copy()->timezone('UTC'),
+                    'status' => 'cancelled', 'notes' => 'Showcase appointment cancelled by staff.']
+            );
+            $this->notify($donor->user, 'appointment-cancelled-'.$appointment->id, DonorUpdate::class, [
+                'title' => 'Donation appointment cancelled',
+                'message' => 'Your appointment on '.$scheduledAt->format('M d, Y g:i A').' Philippine time was cancelled by staff. Contact the branch to arrange another visit.',
+            ], true);
+        }
+    }
+
+    private function samplePhysicalExam(Donor $donor, int $number): array
+    {
+        return [
+            'weight_kg' => number_format(52 + ($number % 25) * 1.2, 1, '.', ''),
+            'specific_gravity' => number_format(1.050 + ($number % 8) * 0.001, 3, '.', ''),
+            'hemoglobin' => number_format(12.5 + ($number % 16) * 0.2, 1, '.', ''),
+            'hematocrit' => number_format(37 + ($number % 10) * 0.8, 1, '.', ''),
+            'rbc' => number_format(4.0 + ($number % 10) * 0.1, 1, '.', '').' x10^12/L',
+            'wbc' => number_format(5.0 + ($number % 20) * 0.2, 1, '.', '').' x10^9/L',
+            'platelet_count' => (string) (180 + ($number % 20) * 8).' x10^9/L',
+            'blood_type' => $donor->blood_type,
+            'blood_pressure' => (string) (108 + $number % 18).'/'.(68 + $number % 12),
+            'pulse_rate' => (string) (64 + $number % 24),
+            'body_temperature_c' => number_format(36.2 + ($number % 8) * 0.1, 1, '.', ''),
+            'general_appearance' => 'Alert and well-appearing at the time of screening.',
+            'skin' => 'No concerning findings recorded.',
+            'heent' => 'No concerning findings recorded.',
+            'heart_and_lungs' => 'No concerning findings recorded.',
+        ];
     }
 
     private function stock(Facility $main): array
@@ -565,6 +629,7 @@ class ShowcaseSeeder extends Seeder
                     'title' => 'Donation screening updated', 'status' => $screening->status,
                     'donor_message' => $screening->donor_message,
                     'review_on' => $screening->review_on?->toDateString(),
+                    'next_eligible_on' => $screening->next_eligible_on?->toDateString(),
                 ], true);
             }
         }

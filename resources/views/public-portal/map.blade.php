@@ -7,6 +7,13 @@
     </div>
 </div>
 
+@if($nextDonationDate && $nextDonationDate->isFuture())
+    <div class="alert alert-info" role="status">
+        <strong>Next eligible donation: {{ $nextDonationDate->format('M d, Y') }}.</strong>
+        Registration for earlier events is unavailable based on your donation history or BBS return date. Blood Bank Staff still confirm eligibility at screening.
+    </div>
+@endif
+
 @if(! auth('web')->check() && ! auth('donor')->check())
     @include('public-portal.partials.nav')
 @endif
@@ -277,11 +284,15 @@
                             <td>{{ $event->time_range_label }}</td>
                             <td>{{ $event->venue }}</td>
                             <td>
+                                @php($registrationBlockedByInterval = $nextDonationDate && $event->event_date && $event->event_date->lt($nextDonationDate->copy()->startOfDay()))
                                 @if(in_array($event->id, $registeredEventIds ?? [], true))
                                     <div class="d-flex flex-wrap align-items-center gap-2">
                                         <span class="badge text-bg-success">Already Registered</span>
                                         <a href="{{ route('donor.events.index') }}" class="btn btn-sm btn-outline-secondary">Show registration</a>
                                     </div>
+                                @elseif($registrationBlockedByInterval)
+                                    <span class="d-block small text-muted mb-1">Available to register on or after {{ $nextDonationDate->format('M d, Y') }}.</span>
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled aria-disabled="true">Not eligible yet</button>
                                 @else
                                     <a href="{{ route('donor.events.join', $event) }}" class="btn btn-sm btn-outline-danger">Register for this Event</a>
                                 @endif
@@ -410,6 +421,8 @@ const routeDistanceNote = (item) => {
 const eventPopup = (item) => {
     const action = item.is_registered
         ? `<div class="d-flex flex-wrap align-items-center gap-2"><span class="badge text-bg-success align-self-center">Already Registered</span><a href="${escapeHtml(item.registration_url)}" class="btn btn-sm btn-outline-secondary">Show registration</a></div>`
+        : item.registration_blocked
+            ? `<div><span class="badge text-bg-secondary">Not eligible yet</span><small class="d-block mt-1">Registration opens on or after ${escapeHtml(item.next_eligible_on)}.</small></div>`
         : `<a href="${escapeHtml(item.action_url)}" class="btn btn-sm btn-outline-danger">Register</a>`;
 
     return `
