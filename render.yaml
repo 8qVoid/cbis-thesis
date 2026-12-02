@@ -1,0 +1,50 @@
+databases:
+  - name: cbis-database
+    databaseName: cbis
+    user: cbis
+    plan: free
+    region: singapore
+
+services:
+  - type: web
+    name: cbis-thesis
+    runtime: docker
+    branch: fix/local-usability-layout
+    plan: free
+    region: singapore
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: CBIS
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: true
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: cbis-database
+          property: connectionString
+      - key: DB_SSLMODE
+        value: require
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: LOW_STOCK_THRESHOLD
+        value: "5"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: MAIL_MAILER
+        value: log
+      - key: MAIL_FROM_ADDRESS
+        value: cbis.notifications.ph@gmail.com
+      - key: MAIL_FROM_NAME
+        value: CBIS Notifications

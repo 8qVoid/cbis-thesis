@@ -1,28 +1,33 @@
 #!/bin/sh
 set -eu
 
-mkdir -p database
-touch database/database.sqlite
-# A one-time Render reset can be requested with RESET_RENDER_DATABASE=true.
-# The marker prevents an automatic restart from wiping the fresh database again.
-if [ "${RESET_RENDER_DATABASE_FORCE:-false}" = "true" ]; then
-    rm -f database/database.sqlite database/.render-reset-complete
+if [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
+    export APP_URL="${APP_URL:-$RENDER_EXTERNAL_URL}"
 fi
-if [ "${RESET_RENDER_DATABASE:-false}" = "true" ] && [ ! -f database/.render-reset-complete ]; then
-    rm -f database/database.sqlite
-    touch database/database.sqlite database/.render-reset-complete
-fi
-# Apache runs as www-data; make the SQLite file and containing directory
-# writable at runtime as well as during image build.
-chown -R www-data:www-data database
-chmod 775 database
-chmod 664 database/database.sqlite
 
-# Use the bundled SQLite store for the Render demo. This keeps startup independent
-# of an external database credential while preserving the Laravel data layer.
-export DB_CONNECTION=sqlite
-export DB_DATABASE="$(pwd)/database/database.sqlite"
-unset DB_URL
+if [ -n "${DB_URL:-}" ]; then
+    # A Render Postgres URL keeps records across web-service restarts and deploys.
+    export DB_CONNECTION="${DB_CONNECTION:-pgsql}"
+    export DB_SSLMODE="${DB_SSLMODE:-require}"
+else
+    # SQLite is convenient for local container runs, but Render's free filesystem
+    # is ephemeral. Use Postgres (DB_URL) for any deployed instance that must keep data.
+    mkdir -p database
+    touch database/database.sqlite
+    # These reset switches apply only to the local SQLite fallback.
+    if [ "${RESET_RENDER_DATABASE_FORCE:-false}" = "true" ]; then
+        rm -f database/database.sqlite database/.render-reset-complete
+    fi
+    if [ "${RESET_RENDER_DATABASE:-false}" = "true" ] && [ ! -f database/.render-reset-complete ]; then
+        rm -f database/database.sqlite
+        touch database/database.sqlite database/.render-reset-complete
+    fi
+    chown -R www-data:www-data database
+    chmod 775 database
+    chmod 664 database/database.sqlite
+    export DB_CONNECTION=sqlite
+    export DB_DATABASE="$(pwd)/database/database.sqlite"
+fi
 
 php artisan config:clear
 php artisan migrate --force
