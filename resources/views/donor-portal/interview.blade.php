@@ -19,7 +19,7 @@
             <div class="col-md-8"><label class="form-label">Identification number *</label><input name="identification_number" class="form-control" value="{{ old('identification_number') }}" maxlength="100" required></div>
         </div>
         <h2 class="h5">II. MEDICAL HISTORY</h2>
-        <p class="small text-muted">Please read carefully and answer all relevant questions. Tick the appropriate answer. Staff make the screening decision.</p>
+        <p class="small text-muted">Please read carefully and answer all relevant questions. Tick the appropriate answer. Staff make the screening decision. At the in-person examination, staff measure your weight; the Philippine Red Cross qualification is at least {{ \App\Support\DonationWeightPolicy::MINIMUM_KG }} kg. Submitting this interview does not clear you to donate.</p>
         @foreach(\App\Support\DonorInterviewQuestions::QUESTIONS as $number => $question)
             @if(!in_array($number, \App\Support\DonorInterviewQuestions::FEMALE_ONLY, true) || in_array(strtolower((string)$donor->sex), ['female','f'], true))
             @if($number === 9)<h3 class="h6 mt-4">IN THE PAST 6 MONTHS HAVE YOU:</h3>@endif

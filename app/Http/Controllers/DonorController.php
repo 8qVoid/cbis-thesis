@@ -9,6 +9,7 @@ use App\Models\Donor;
 use App\Models\Facility;
 use App\Notifications\DonorScreeningUpdated;
 use App\Support\DonationAgePolicy;
+use App\Support\DonationWeightPolicy;
 use App\Support\DonorScope;
 use App\Support\MainChapter;
 use App\Traits\LogsAudit;
@@ -26,6 +27,9 @@ class DonorController extends Controller
     {
         $this->authorizeDonor($donor);
         abort_unless($request->user()->isBloodBankStaff(), 403);
+        $weightMinimumRule = $request->input('status') === 'eligible'
+            ? 'min:'.DonationWeightPolicy::MINIMUM_KG
+            : 'min:1';
         $data = $request->validate([
             'status' => ['required', 'in:awaiting,eligible,deferred'],
             'screening_confirmed' => ['accepted'],
@@ -33,7 +37,7 @@ class DonorController extends Controller
             'review_on' => ['nullable', 'date', 'after_or_equal:today'],
             'next_eligible_on' => ['required_if:status,deferred', 'nullable', 'date', 'after_or_equal:today'],
             'physical_exam' => ['nullable', 'array'],
-            'physical_exam.weight_kg' => ['required_if:status,eligible', 'nullable', 'numeric', 'min:20', 'max:350'],
+            'physical_exam.weight_kg' => ['required_if:status,eligible', 'nullable', 'numeric', $weightMinimumRule, 'max:350'],
             'physical_exam.specific_gravity' => ['nullable', 'numeric', 'min:1', 'max:2'],
             'physical_exam.hemoglobin' => ['required_if:status,eligible', 'nullable', 'numeric', 'min:1', 'max:30'],
             'physical_exam.hematocrit' => ['nullable', 'numeric', 'min:1', 'max:100'],
@@ -48,6 +52,8 @@ class DonorController extends Controller
             'physical_exam.skin' => ['nullable', 'string', 'max:500'],
             'physical_exam.heent' => ['nullable', 'string', 'max:500'],
             'physical_exam.heart_and_lungs' => ['nullable', 'string', 'max:500'],
+        ], [
+            'physical_exam.weight_kg.min' => 'Record the measured weight. A donor below '.DonationWeightPolicy::MINIMUM_KG.' kg cannot be marked eligible to donate.',
         ]);
 
         if ($data['status'] === 'eligible' && ! DonationAgePolicy::isOldEnough($donor->birth_date)) {

@@ -68,7 +68,7 @@
 
 <div class="card mt-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>My Event Registrations</span>
+        <span>My Event Sign-ups</span>
         <a href="{{ route('donor.events.index') }}" class="btn btn-sm btn-outline-danger">View All</a>
     </div>
     <div class="card-body p-0">

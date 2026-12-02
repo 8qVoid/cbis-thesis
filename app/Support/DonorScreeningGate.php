@@ -23,5 +23,12 @@ class DonorScreeningGate
             ]);
         }
 
+        $weight = $screening->physical_exam['weight_kg'] ?? null;
+        if (! is_numeric($weight) || (float) $weight < DonationWeightPolicy::MINIMUM_KG) {
+            throw ValidationException::withMessages([
+                'donor_id' => 'The donor must weigh at least '.DonationWeightPolicy::MINIMUM_KG.' kg at today’s physical screening before a donation can be recorded.',
+            ]);
+        }
+
     }
 }

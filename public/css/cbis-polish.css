@@ -87,7 +87,7 @@ body.bg-light { background:#f6f7fa !important; color:var(--cbis-text); }
 .cbis-combined-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:16px; }
 .cbis-combined-card { min-width:0; padding:16px; display:flex; flex-direction:column; }
 .cbis-service-card-content { flex:1; }
-.cbis-service-card-actions { padding-top:12px; }
+.cbis-service-card-actions { padding-top:12px; min-height:132px; display:flex; flex-direction:column; }
 .cbis-empty-message { padding:16px 0 4px; color:var(--cbis-muted); font-size:.84rem; line-height:1.55; }
 .cbis-empty-message strong { display:block; margin-bottom:6px; color:var(--cbis-text); font-size:.9rem; }
 .cbis-empty-message p { margin:0; max-width:55ch; }
@@ -102,7 +102,8 @@ body.bg-light { background:#f6f7fa !important; color:var(--cbis-text); }
 .cbis-combined-card .cbis-screening-card { margin-bottom:0 !important; }
 .cbis-combined-detail { display:flex; align-items:center; justify-content:space-between; min-height:36px; margin-top:6px; font-size:.8rem; color:var(--cbis-accent); text-decoration:none; }
 .cbis-combined-detail:hover { text-decoration:underline; }
-@media(max-width:767px) { .cbis-combined-grid { grid-template-columns:1fr; } }
+.cbis-combined-grid { align-items:stretch; }
+@media(max-width:767px) { .cbis-combined-grid { grid-template-columns:1fr; } .cbis-service-card-actions { min-height:0; } }
 .cbis-segments { display:flex; align-items:center; gap:3px; padding:3px; border:1px solid var(--cbis-border); border-radius:8px; background:#edf0f4; }
 .cbis-segments a { flex:1; text-align:center; padding:8px 12px; color:#566277; text-decoration:none; font-size:.76rem; font-weight:600; border-radius:5px; white-space:nowrap; }
 .cbis-segments a:hover { background:#fff; color:var(--cbis-accent); }
@@ -110,6 +111,15 @@ body.bg-light { background:#f6f7fa !important; color:var(--cbis-text); }
 .cbis-reference h1 { font-size:1.5rem; font-weight:800; letter-spacing:-.04em; margin:0; }
 .cbis-reference h2 { font-size:1rem; font-weight:750; margin:0; }
 .cbis-reference .card { margin-top:16px; border-radius:8px; box-shadow:0 1px 3px #26304705; }
+.cbis-status-page > .card { margin-top:12px; margin-bottom:12px !important; }
+.cbis-status-page > .card.card-body { padding:14px 16px; }
+.cbis-status-page > .card p { font-size:.88rem; line-height:1.45; }
+.cbis-status-page > .card .h5 { font-size:.94rem; font-weight:700; }
+.cbis-status-page > .card article { padding:10px 12px !important; }
+.cbis-status-page .cbis-screening-card { padding:14px 16px; }
+.cbis-status-page .alert { padding:10px 14px; margin-top:10px !important; font-size:.88rem; }
+.cbis-status-page .cbis-help { font-size:.84rem; }
+.cbis-status-page .btn { font-size:.82rem; }
 .cbis-combined-grid>.card { margin-top:0; }
 .cbis-account-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .cbis-account-toolbar .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; }

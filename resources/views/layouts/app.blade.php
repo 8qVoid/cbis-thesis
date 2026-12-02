@@ -99,7 +99,7 @@
                     @if($webUser?->hasPatientAccess())<li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('reservations.*')]) @if(request()->routeIs('reservations.*')) aria-current="page" @endif href="{{ route('reservations.index') }}">Blood Requests</a></li>@endif
                     @if($webUser?->hasDonorAccess())
                         <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('public.map')]) @if(request()->routeIs('public.map')) aria-current="page" @endif href="{{ route('public.map') }}">Events & Map</a></li>
-                        <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('donor.events.*')]) @if(request()->routeIs('donor.events.*')) aria-current="page" @endif href="{{ route('donor.events.index') }}">My Registrations</a></li>
+                        <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('donor.events.*')]) @if(request()->routeIs('donor.events.*')) aria-current="page" @endif href="{{ route('donor.events.index') }}">My Event Sign-ups</a></li>
                     @endif
                 @else
                     @if(! $donorAuthenticated)

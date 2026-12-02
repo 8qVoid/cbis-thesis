@@ -10,6 +10,7 @@ use App\Notifications\ActivitySubmittedForReview;
 use App\Notifications\BloodReservationStatusChanged;
 use App\Notifications\BloodReservationSubmitted;
 use App\Notifications\DonorScreeningUpdated;
+use App\Notifications\DonationAppointmentRequested;
 use App\Notifications\EventPostedNotification;
 use App\Notifications\LowStockAlert;
 use App\Notifications\ReportRequestReviewed;
@@ -129,6 +130,10 @@ class NotificationController extends Controller
             return route('account.dashboard');
         }
 
+        if ($notification->type === DonationAppointmentRequested::class && ! empty($data['donor_id'])) {
+            return route('donors.show', $data['donor_id']);
+        }
+
         if ($notification->type === LowStockAlert::class) {
             return route('blood-inventory.index', [
                 'component' => array_search($data['component'] ?? '', \App\Models\BloodInventory::COMPONENTS, true) ?: null,
@@ -179,7 +184,7 @@ class NotificationController extends Controller
             ];
         }
         if ($user->isBloodBankStaff()) {
-            return [LowStockAlert::class, BloodReservationSubmitted::class, ReportRequestReviewed::class];
+            return [LowStockAlert::class, BloodReservationSubmitted::class, ReportRequestReviewed::class, DonationAppointmentRequested::class];
         }
         if ($user->isEventFacilitator()) {
             return [ActivityReviewStatusChanged::class];
@@ -227,6 +232,7 @@ class NotificationController extends Controller
             'event' => EventPostedNotification::class,
             'screening' => DonorScreeningUpdated::class,
             'donation_update' => \App\Notifications\DonorUpdate::class,
+            'donation_appointment' => DonationAppointmentRequested::class,
             default => null,
         };
     }

@@ -7,7 +7,7 @@
         <div class="cbis-account-toolbar">
             @include('account.view-switch')
             @if($showDonor)
-                <a href="{{ route('public.map') }}" class="btn btn-danger" aria-label="Find Events on Map"><x-ui.icon name="calendar" /> Find Donation Event</a>
+                <a href="{{ route('donor.donation-request.create') }}" class="btn btn-danger"><x-ui.icon name="drop" /> Request Donation Visit</a>
             @else
                 <a href="{{ route('reservations.create') }}" class="btn btn-danger"><x-ui.icon name="report" /> Request Blood</a>
             @endif
@@ -24,9 +24,9 @@
         <section class="card cbis-reference-history" data-live-region="account-donor-history"><div class="d-flex justify-content-between align-items-center"><h2>Recent Donations</h2><a href="{{ route('donor.history') }}" class="small">View all donation history</a></div>
             @forelse($donationHistory->take(5) as $record)
                 <details><summary><x-ui.icon name="calendar" /><span>{{ $record->donated_at?->format('M d, Y') }}</span><span>{{ $record->facility?->name ?? 'Bacolod Main Chapter' }}</span><span aria-hidden="true">›</span></summary><div class="small text-muted p-3">{{ $record->donation_no }} · {{ $record->blood_type }} · {{ str($record->status)->title() }}</div></details>
-            @empty<div class="cbis-empty-state"><strong>No donations recorded yet</strong><span>Find an approved event to register. Blood Bank Staff record your donation after collection.</span><a href="{{ route('public.map') }}" class="btn btn-sm btn-outline-danger mt-2">Explore events</a></div>@endforelse
+            @empty<div class="cbis-empty-state"><strong>No donations recorded yet</strong><span>Request a donation visit directly; Blood Bank Staff will review and schedule it. Event registration remains optional.</span><a href="{{ route('donor.donation-request.create') }}" class="btn btn-sm btn-outline-danger mt-2">Request a donation visit</a><a href="{{ route('public.map') }}" class="btn btn-sm btn-link mt-2">Browse events</a></div>@endforelse
         </section>
-        <a href="{{ route('donor.events.index') }}" class="small d-block text-end mt-2">My event registrations</a>
+        <a href="{{ route('donor.events.index') }}" class="small d-block text-end mt-2">My event sign-ups</a>
     @else
         <section class="card cbis-reference-request" aria-label="My Blood Requests" data-live-region="account-patient-request">
             <div class="cbis-reference-request-title"><span class="cbis-reference-icon"><x-ui.icon name="report" /></span><div><h2>{{ $latest?->reference ?? 'No requests yet' }}</h2>

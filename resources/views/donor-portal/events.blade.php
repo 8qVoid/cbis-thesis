@@ -3,11 +3,11 @@
 @section('content')
 <div class="cbis-page-heading">
     <div>
-        <h1 class="cbis-page-title mb-0">My Event Registrations</h1>
-        <p class="cbis-page-subtitle">Track your upcoming activities and attendance.</p>
+        <h1 class="cbis-page-title mb-0">My Event Sign-ups</h1>
+        <p class="cbis-page-subtitle">Track the donation events you signed up for and your attendance.</p>
     </div>
     <div class="cbis-heading-actions">
-        <a href="{{ route('public.map') }}" class="btn btn-danger">Find Events on Map</a>
+        <a href="{{ route('public.map') }}" class="btn btn-danger">Browse Events &amp; Map</a>
         @if(auth('donor')->check() && ! auth('web')->check())
             <a href="{{ route('donor.portal.profile') }}" class="btn btn-outline-secondary">Back to Profile</a>
         @endif
@@ -58,7 +58,7 @@
                         </tr>
                     @empty
                         <tr class="cbis-table-empty">
-                            <td colspan="7"><div class="cbis-empty-state"><strong>No event registrations yet.</strong><span>Use Find Events on Map to register and track your attendance here.</span></div></td>
+                            <td colspan="7"><div class="cbis-empty-state"><strong>No event sign-ups yet.</strong><span>Choose an approved event from Events &amp; Map to register. Your sign-up and attendance appear here.</span></div></td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="cbis-reference">
+<div class="cbis-reference cbis-status-page">
     <div class="cbis-page-heading">
         <div>
             <h1 class="cbis-page-title">My Status</h1>
@@ -14,26 +14,40 @@
         @include('account.screening-status')
 
         <section class="card card-body mb-3" aria-labelledby="donor-appointments-heading">
+            @php($activeDonationAppointment = $appointments->first(fn ($item) => in_array($item->status, ['requested', 'scheduled'], true)))
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <h2 class="h5 mb-0" id="donor-appointments-heading">Physical screening appointments</h2>
-                <span class="text-muted small">Scheduled by Blood Bank Staff</span>
+                @if(!$activeDonationAppointment)<a href="{{ route('donor.donation-request.create') }}" class="btn btn-outline-danger btn-sm">Request a donation visit</a>@else<span class="text-muted small">Scheduled by Blood Bank Staff</span>@endif
             </div>
             @forelse($appointments as $appointment)
-                @php($appointmentTone = match($appointment->status) { 'completed' => 'cbis-tone-success', 'scheduled' => 'cbis-tone-warning', default => 'cbis-tone-danger' })
+                @php($appointmentTone = match($appointment->status) { 'completed' => 'cbis-tone-success', 'scheduled' => 'cbis-tone-warning', 'requested' => 'cbis-tone-warning', default => 'cbis-tone-danger' })
                 <article class="border rounded p-3 mb-2">
                     <div class="d-flex flex-wrap justify-content-between gap-2">
                         <div>
                             <span class="cbis-inline-status {{ $appointmentTone }}">{{ str($appointment->status)->replace('_', ' ')->title() }}</span>
-                            <strong class="d-block mt-2">{{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y · g:i A') }} PHT</strong>
+                            @if($appointment->scheduled_at)<strong class="d-block mt-2">{{ $appointment->scheduled_at->timezone('Asia/Manila')->format('M d, Y · g:i A') }} PHT</strong>@elseif($appointment->status === 'requested')<strong class="d-block mt-2">Request sent {{ $appointment->created_at->timezone('Asia/Manila')->format('M d, Y · g:i A') }} PHT</strong>@endif
                             <span>{{ $appointment->facility?->name ?? 'Blood Bank' }}</span>
                         </div>
                     </div>
                     @if($appointment->notes)<p class="mb-0 mt-2">{{ $appointment->notes }}</p>@endif
-                    @if($appointment->status === 'scheduled')<small class="text-muted d-block mt-2">This appointment is for screening. It does not guarantee approval to donate.</small>@elseif($appointment->status === 'no_show')<small class="text-muted d-block mt-2">This visit was marked missed. Contact the branch to arrange another appointment.</small>@endif
+                    @if($appointment->status === 'requested')<small class="text-muted d-block mt-2">Waiting for Blood Bank Staff to review your request and set the appointment date and time.</small>@elseif($appointment->status === 'scheduled')<small class="text-muted d-block mt-2">This appointment is for screening. It does not guarantee approval to donate.</small>@elseif($appointment->status === 'no_show')<small class="text-muted d-block mt-2">This visit was marked missed. Contact the branch to arrange another appointment.</small>@endif
                 </article>
             @empty
                 <p class="mb-0">No physical screening appointment has been scheduled yet. Contact Blood Bank Staff to arrange a visit.</p>
             @endforelse
+        </section>
+
+        <section class="card card-body mb-3" aria-labelledby="donor-interview-heading">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="h5 mb-0" id="donor-interview-heading">Blood donor interview</h2>
+                <a class="btn btn-outline-danger btn-sm" href="{{ route('donor.interview.create') }}">Fill out interview sheet</a>
+            </div>
+            <p class="mb-0">{{ $todayInterview?->declared_at?->timezone('Asia/Manila')->toDateString() === now('Asia/Manila')->toDateString() ? 'Interview submitted today.' : 'No interview submitted today.' }} Complete the health questions on the day of your donation. Blood Bank Staff review your answers and perform screening before collection.</p>
+        </section>
+
+        <section class="card card-body mb-3" aria-labelledby="next-donation-heading">
+            <h2 class="h5" id="next-donation-heading">Next whole-blood donation</h2>
+            <p class="mb-0">{{ $nextDonationDate ? $nextDonationDate->format('M d, Y').' or later' : 'No previous donation recorded' }}. Staff screening is required at every visit; this date does not guarantee eligibility.</p>
         </section>
 
         <section class="card card-body mb-3" aria-labelledby="donation-records-heading">
@@ -58,6 +72,10 @@
             <h2 class="h5">Donor status</h2>
             <p class="mb-0">Your donor profile is not set up yet. Donation screening and appointment information will appear here after it is created.</p>
         </section>
+    @endif
+
+    @if($donor)
+        @include('account.donation-preparation')
     @endif
 
     <section class="card card-body mb-3" aria-labelledby="blood-request-status-heading">

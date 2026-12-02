@@ -37,6 +37,7 @@
                     <option value="all" @selected(($alertType ?? 'all') === 'all')>All alerts</option>
                     <option value="low_stock" @selected(($alertType ?? 'all') === 'low_stock')>Low blood stock</option>
                     <option value="reservation" @selected(($alertType ?? 'all') === 'reservation')>Blood reservations</option>
+                    @if(auth()->user()->isBloodBankStaff())<option value="donation_appointment" @selected(($alertType ?? 'all') === 'donation_appointment')>Donation appointment requests</option>@endif
                     @if(auth()->user()->isQao())<option value="reservation_status" @selected(($alertType ?? 'all') === 'reservation_status')>Reservation updates</option>@endif
                     <option value="report" @selected(($alertType ?? 'all') === 'report')>Inventory reports</option>
                     <option value="activity_submitted" @selected(($alertType ?? 'all') === 'activity_submitted')>Activities pending review</option>
@@ -100,6 +101,9 @@
                                 @elseif($notification->type === $reservationStatusType)
                                     <div>Reservation {{ $data['reference'] ?? 'N/A' }}</div>
                                     <div class="text-muted small">Status: {{ str($data['status'] ?? 'updated')->headline() }}{{ !empty($data['review_notes']) ? ' · '.$data['review_notes'] : '' }}</div>
+                                @elseif($notification->type === \App\Notifications\DonationAppointmentRequested::class)
+                                    <div>{{ $data['message'] ?? 'A donor requested a donation visit.' }}</div>
+                                    @if(!empty($data['donor_id']))<a href="{{ route('donors.show', $data['donor_id']) }}">Review donor and schedule</a>@endif
                                 @elseif(in_array($notification->type, [$reportSubmittedType, $reportReviewedType], true))
                                     <div>{{ \App\Models\ReportRequest::TYPES[$data['report_type'] ?? ''] ?? 'Report' }}</div>
                                     <div class="text-muted small">{{ $data['requester_name'] ?? 'Request' }} · {{ str($data['status'] ?? 'updated')->headline() }}{{ !empty($data['review_notes']) ? ' · '.$data['review_notes'] : '' }}</div>
